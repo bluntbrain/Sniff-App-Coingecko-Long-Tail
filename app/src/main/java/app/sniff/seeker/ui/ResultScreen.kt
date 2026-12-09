@@ -45,6 +45,8 @@ import app.sniff.seeker.check.TokenFacts
 import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Verdict
 import app.sniff.seeker.check.VerdictRules
+import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.BiscuitColors
 import app.sniff.seeker.ui.theme.SniffTheme
@@ -304,6 +306,7 @@ private fun HoldersCard(facts: TokenFacts) {
 @Composable
 private fun AlternativesCard(alternatives: List<Alternative>, onPick: (String) -> Unit) {
     val colors = Biscuit.colors
+    val haptic = rememberHaptic()
     StickerCard {
         Text(
             "Tokens with stronger basics",
@@ -324,7 +327,10 @@ private fun AlternativesCard(alternatives: List<Alternative>, onPick: (String) -
                     modifier = Modifier
                         .fillMaxWidth()
                         .sticker(fill = colors.surface2, outline = colors.outline, radius = 16.dp, drop = 3.dp)
-                        .clickable(role = Role.Button, onClickLabel = "Check ${alt.name}") { onPick(alt.address) }
+                        .clickable(role = Role.Button, onClickLabel = "Check ${alt.name}") {
+                            haptic(HapticEvent.TAP)
+                            onPick(alt.address)
+                        }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

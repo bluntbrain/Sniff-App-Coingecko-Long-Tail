@@ -16,12 +16,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.HapticMap
+import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.ConnectScreen
 import app.sniff.seeker.ui.HomeScreen
 import app.sniff.seeker.ui.ResultScreen
@@ -46,6 +52,31 @@ class MainActivity : ComponentActivity() {
                 val wallet by walletViewModel.uiState.collectAsStateWithLifecycle()
                 val check by checkViewModel.state.collectAsStateWithLifecycle()
                 val report = check.report
+                val haptic = rememberHaptic()
+
+                // Wallet: buzz only for something the user just asked for, not a restored session.
+                var walletAsk by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(wallet.address, wallet.signedIn, wallet.problem) {
+                    val asked = walletAsk ?: return@LaunchedEffect
+                    when {
+                        wallet.problem != null -> haptic(HapticEvent.REJECT)
+                        asked == "connect" && wallet.address != null -> haptic(HapticEvent.CONFIRM)
+                        asked == "sign" && wallet.signedIn -> haptic(HapticEvent.CONFIRM)
+                        else -> return@LaunchedEffect
+                    }
+                    walletAsk = null
+                }
+                // A failed check.
+                LaunchedEffect(check.problem) {
+                    if (check.problem != null) haptic(HapticEvent.REJECT)
+                }
+                // The verdict, once per result. Saved so a screen rotation does not replay it.
+                var buzzedFor by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(report) {
+                    val key = report?.let { it.facts.address + it.verdict }
+                    if (key != null && key != buzzedFor) haptic(HapticMap.forVerdict(report.verdict))
+                    buzzedFor = key
+                }
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -59,8 +90,14 @@ class MainActivity : ComponentActivity() {
                             BackHandler { showWallet = false }
                             ConnectScreen(
                                 state = wallet,
-                                onConnect = { walletViewModel.connect(this) },
-                                onSignIn = { walletViewModel.signIn(this) },
+                                onConnect = {
+                                    walletAsk = "connect"
+                                    walletViewModel.connect(this)
+                                },
+                                onSignIn = {
+                                    walletAsk = "sign"
+                                    walletViewModel.signIn(this)
+                                },
                                 onDisconnect = { walletViewModel.disconnect() },
                                 onFindWallet = ::openWalletSearch,
                                 onDismissProblem = { walletViewModel.dismissProblem() },
@@ -73,6 +110,7 @@ class MainActivity : ComponentActivity() {
                             BackHandler { showScan = false }
                             ScanScreen(
                                 onFound = { address ->
+                                    haptic(HapticEvent.CONFIRM)
                                     showScan = false
                                     checkViewModel.checkAddress(address)
                                 },

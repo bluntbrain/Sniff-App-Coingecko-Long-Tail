@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.theme.Biscuit
 
 /**
@@ -80,12 +82,16 @@ fun BiscuitButton(
     val colors = Biscuit.colors
     val fill = if (primary) colors.primary else colors.surface
     val label = if (primary) colors.onPrimary else colors.text
+    val haptic = rememberHaptic()
     Box(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.55f)
             .sticker(fill = fill, outline = colors.outline, radius = 16.dp, drop = 3.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button) {
+                haptic(HapticEvent.TAP)
+                onClick()
+            }
             .defaultMinSize(minHeight = 52.dp)
             .padding(PaddingValues(horizontal = 20.dp, vertical = 12.dp)),
         contentAlignment = Alignment.Center,

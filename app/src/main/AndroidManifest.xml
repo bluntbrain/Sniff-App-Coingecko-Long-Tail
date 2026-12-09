@@ -4,6 +4,8 @@
 
     <!-- Token checks go to the Sniff proxy over HTTPS. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Short buzzes on taps and verdicts. The phone's touch feedback setting still applies. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Only for scanning a QR code. Asked for when the scan screen opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />

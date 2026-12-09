@@ -45,6 +45,8 @@ import app.sniff.seeker.CheckUiState
 import app.sniff.seeker.R
 import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.CheckProblem
+import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 import app.sniff.seeker.wallet.WalletMessages
@@ -237,10 +239,14 @@ fun Attribution(onOpen: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, description: String = text) {
     val colors = Biscuit.colors
+    val haptic = rememberHaptic()
     Box(
         modifier = modifier
             .sticker(fill = colors.surface, outline = colors.outline, radius = 24.dp, drop = 2.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) {
+                haptic(HapticEvent.TAP)
+                onClick()
+            }
             .semantics { contentDescription = description }
             .defaultMinSize(minHeight = 44.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
