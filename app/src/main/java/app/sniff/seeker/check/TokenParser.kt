@@ -43,6 +43,10 @@ object TokenParser {
         val oldestPoolCreatedAt: Instant?,
         /** Null when [quoteSideOnly]: that price is the other coin's, not this token's. */
         val topPoolPriceChange24hPct: Double?,
+        /** The same pool's 1 hour change and trading. Null when [quoteSideOnly]. */
+        val topPoolPriceChange1hPct: Double? = null,
+        val topPoolVolume1hUsd: Double? = null,
+        val topPoolVolume24hUsd: Double? = null,
     )
 
     fun parseToken(body: String): TokenPart? {
@@ -100,6 +104,9 @@ object TokenParser {
         val attrs = (if (quoteSideOnly) pools else asBase).mapNotNull { it.optJSONObject("attributes") }
 
         val reserves = attrs.mapNotNull { money(it, "reserve_in_usd") }
+        val top = attrs.firstOrNull()?.takeIf { !quoteSideOnly }
+        val topChange = top?.optJSONObject("price_change_percentage")
+        val topVolume = top?.optJSONObject("volume_usd")
         val volumes = attrs.mapNotNull { a -> a.optJSONObject("volume_usd")?.let { money(it, "h24") } }
         return PoolsPart(
             poolCount = data.length(),
@@ -107,11 +114,10 @@ object TokenParser {
             liquidityUsd = reserves.takeIf { it.isNotEmpty() }?.sum(),
             volume24hUsd = volumes.takeIf { it.isNotEmpty() }?.sum(),
             oldestPoolCreatedAt = attrs.mapNotNull { instant(it, "pool_created_at") }.minOrNull(),
-            topPoolPriceChange24hPct = if (quoteSideOnly) {
-                null
-            } else {
-                attrs.firstOrNull()?.optJSONObject("price_change_percentage")?.let { number(it, "h24") }
-            },
+            topPoolPriceChange24hPct = topChange?.let { number(it, "h24") },
+            topPoolPriceChange1hPct = topChange?.let { number(it, "h1") },
+            topPoolVolume1hUsd = topVolume?.let { money(it, "h1") },
+            topPoolVolume24hUsd = topVolume?.let { money(it, "h24") },
         )
     }
 
@@ -172,6 +178,9 @@ object TokenParser {
         poolCount = pools?.poolCount,
         oldestPoolCreatedAt = pools?.oldestPoolCreatedAt,
         priceChange24hPct = pools?.topPoolPriceChange24hPct,
+        priceChange1hPct = pools?.topPoolPriceChange1hPct,
+        poolVolume1hUsd = pools?.topPoolVolume1hUsd,
+        poolVolume24hUsd = pools?.topPoolVolume24hUsd,
         poolsAreQuoteSideOnly = pools?.quoteSideOnly == true,
         top10HolderPct = holders?.top10Pct ?: info?.top10HolderPct,
         holderCount = info?.holderCount,

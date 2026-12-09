@@ -21,6 +21,11 @@ data class TokenFacts(
     val oldestPoolCreatedAt: Instant? = null,
     /** 24 hour price change of the biggest pool, in percent. */
     val priceChange24hPct: Double? = null,
+    /** 1 hour price change of the biggest pool, in percent. */
+    val priceChange1hPct: Double? = null,
+    /** Trading in the biggest pool over the last hour and day, in US dollars. */
+    val poolVolume1hUsd: Double? = null,
+    val poolVolume24hUsd: Double? = null,
     /** True when the token was only the second coin in every pool we were shown. */
     val poolsAreQuoteSideOnly: Boolean = false,
     /** Share of the supply held by the 10 biggest wallets, in percent. */

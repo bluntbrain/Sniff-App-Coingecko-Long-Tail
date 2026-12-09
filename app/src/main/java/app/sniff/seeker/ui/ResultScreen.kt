@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import app.sniff.seeker.R
 import app.sniff.seeker.check.Alternative
 import app.sniff.seeker.check.Alternatives
+import app.sniff.seeker.check.DipCheck
+import app.sniff.seeker.check.DipLevel
 import app.sniff.seeker.check.Reason
 import app.sniff.seeker.check.ReasonTone
 import app.sniff.seeker.check.TokenFacts
@@ -155,6 +157,8 @@ fun ResultScreen(
                 }
             }
 
+            DipCard(facts)
+
             HoldersCard(facts)
 
             if (alternatives.isNotEmpty() && report.verdict != Verdict.SAFE) {
@@ -171,6 +175,42 @@ fun ResultScreen(
             BiscuitButton("Check another token", onClick = onBack)
             Attribution(onOpenAttribution)
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun DipCard(facts: TokenFacts) {
+    val colors = Biscuit.colors
+    val dip = DipCheck.of(facts)
+    val (fill, textColor) = when (dip.level) {
+        DipLevel.CRASH -> colors.dangerSoft to colors.dangerText
+        DipLevel.BIG_DIP, DipLevel.DIP -> colors.carefulSoft to colors.carefulText
+        DipLevel.STEADY, DipLevel.UP -> colors.safeSoft to colors.safeText
+        DipLevel.UNKNOWN -> colors.surface2 to colors.muted
+    }
+    StickerCard {
+        Text(
+            "Dip check",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.text,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(10.dp))
+        Chip(text = dip.title, fill = fill, textColor = textColor)
+        Spacer(Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            dip.lines.forEach {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+            }
+        }
+        if (dip.level != DipLevel.UNKNOWN) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "From the token's biggest trading pool.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+            )
         }
     }
 }
