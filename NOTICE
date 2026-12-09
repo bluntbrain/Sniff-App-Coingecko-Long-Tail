@@ -1,0 +1,24 @@
+Sniff
+=====
+
+Android app template
+--------------------
+The Android project in this repository (settings.gradle.kts, build.gradle.kts,
+gradle/, gradlew and the app/ module) was started from the Solana Mobile
+"kotlin-compose-minimal" template:
+
+  https://github.com/solana-mobile/templates/tree/main/mobile/kotlin-compose-minimal
+  https://templates.solanamobile.com/templates/mobile/kotlin-compose-minimal
+  Imported at commit 44efac7.
+
+The template is licensed under the Apache License, Version 2.0. A copy of the
+license is in licenses/Apache-2.0.txt.
+
+Changes made to the template: the app was renamed to Sniff, the package and
+application id were changed to app.sniff.seeker, and the template's og-image.png
+and package.json were removed.
+
+Fonts
+-----
+design/fonts/ contains Fredoka, Nunito, Bricolage Grotesque and DM Sans, each
+distributed under the SIL Open Font License, Version 1.1.
