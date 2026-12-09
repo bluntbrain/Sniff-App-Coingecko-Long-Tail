@@ -22,10 +22,17 @@ object TokenParser {
     )
 
     data class PoolsPart(
+        /** Every pool the proxy returned, whichever side the token is on. */
         val poolCount: Int,
+        /**
+         * True when the token is only the second (quote) coin in every pool we got.
+         * Those pools are really about the other coin, so the numbers are a rough guide.
+         */
+        val quoteSideOnly: Boolean,
         val liquidityUsd: Double?,
         val volume24hUsd: Double?,
         val oldestPoolCreatedAt: Instant?,
+        /** Null when [quoteSideOnly]: that price is the other coin's, not this token's. */
         val topPoolPriceChange24hPct: Double?,
     )
 
@@ -43,25 +50,43 @@ object TokenParser {
         )
     }
 
-    fun parsePools(body: String): PoolsPart? {
-        val pools: JSONArray = try {
+    /**
+     * A token's pool list also holds pools where it is the quote coin, for example
+     * "MONERO / SOL" in the list for SOL. Those describe the other coin. So we judge from
+     * pools where [address] is the base token, and only fall back to all pools if there are none.
+     */
+    fun parsePools(body: String, address: String): PoolsPart? {
+        val data: JSONArray = try {
             JSONObject(body).optJSONArray("data") ?: return null
         } catch (e: JSONException) {
             return null
         }
-        val attrs = (0 until pools.length()).mapNotNull { pools.optJSONObject(it)?.optJSONObject("attributes") }
+        val pools = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
+        val asBase = pools.filter { baseTokenId(it) == "solana_$address" }
+        val quoteSideOnly = asBase.isEmpty() && pools.isNotEmpty()
+        val attrs = (if (quoteSideOnly) pools else asBase).mapNotNull { it.optJSONObject("attributes") }
+
         val reserves = attrs.mapNotNull { money(it, "reserve_in_usd") }
         val volumes = attrs.mapNotNull { a -> a.optJSONObject("volume_usd")?.let { money(it, "h24") } }
         return PoolsPart(
-            poolCount = pools.length(),
+            poolCount = data.length(),
+            quoteSideOnly = quoteSideOnly,
             liquidityUsd = reserves.takeIf { it.isNotEmpty() }?.sum(),
             volume24hUsd = volumes.takeIf { it.isNotEmpty() }?.sum(),
             oldestPoolCreatedAt = attrs.mapNotNull { instant(it, "pool_created_at") }.minOrNull(),
-            topPoolPriceChange24hPct = attrs.firstOrNull()
-                ?.optJSONObject("price_change_percentage")
-                ?.let { number(it, "h24") },
+            topPoolPriceChange24hPct = if (quoteSideOnly) {
+                null
+            } else {
+                attrs.firstOrNull()?.optJSONObject("price_change_percentage")?.let { number(it, "h24") }
+            },
         )
     }
+
+    private fun baseTokenId(pool: JSONObject): String? =
+        pool.optJSONObject("relationships")
+            ?.optJSONObject("base_token")
+            ?.optJSONObject("data")
+            ?.let { text(it, "id") }
 
     /** Puts the pieces together. The token's own totals win over sums of the pools we saw. */
     fun facts(address: String, info: TokenPart?, token: TokenPart?, pools: PoolsPart?) = TokenFacts(
@@ -74,6 +99,7 @@ object TokenParser {
         poolCount = pools?.poolCount,
         oldestPoolCreatedAt = pools?.oldestPoolCreatedAt,
         priceChange24hPct = pools?.topPoolPriceChange24hPct,
+        poolsAreQuoteSideOnly = pools?.quoteSideOnly == true,
     )
 
     private fun attributes(body: String): JSONObject? = try {

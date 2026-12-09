@@ -22,6 +22,9 @@ object VerdictRules {
     const val DROP_CAREFUL_PCT = -50.0
     const val DROP_DANGER_PCT = -80.0
 
+    const val QUOTE_SIDE_NOTE =
+        "This token is only the second coin in the pools we found, so the pool numbers here are a rough guide."
+
     const val MIN_REASONS = 2
     const val MAX_REASONS = 4
 
@@ -46,7 +49,8 @@ object VerdictRules {
 
         // Most serious first. sortedBy is stable, so ties keep the order above.
         val reasons = all.sortedBy { it.tone.ordinal }.take(MAX_REASONS)
-        return TokenReport(facts, verdict, reasons, enoughData)
+        val note = if (facts.poolsAreQuoteSideOnly) QUOTE_SIDE_NOTE else null
+        return TokenReport(facts, verdict, reasons, enoughData, note)
     }
 
     private fun liquidityReason(facts: TokenFacts): Reason {

@@ -141,6 +141,10 @@ fun ResultScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     report.reasons.forEach { ReasonRow(it) }
                 }
+                report.note?.let {
+                    Spacer(Modifier.height(14.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                }
             }
 
             Text(

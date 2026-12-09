@@ -75,7 +75,7 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 58 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 65 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
@@ -86,6 +86,6 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 What the tests cover: the verdict rules, the JSON parsing, the real HTTP client and checker against a fake proxy on localhost (bad address, not found, rate limit, server error, offline), the sign-in message, and the wallet flow against a fake wallet.
 
-What is not verified: the app has not been installed on a device or an emulator. It has not called the live proxy, so real CoinGecko responses have not been through the parser. Connect and sign in have not been tried with a real wallet app. The screens were rendered to images on a computer and checked, but not seen on a phone.
+What is not verified: the app has not been installed on a device or an emulator. The parser is tested against the shape of real responses fetched by hand from the live proxy, but the app itself has not called the live proxy yet. Connect and sign in have not been tried with a real wallet app. The screens were rendered to images on a computer and checked, but not seen on a phone.
 
 The first build needs internet access to `dl.google.com`, `services.gradle.org` and Maven Central.

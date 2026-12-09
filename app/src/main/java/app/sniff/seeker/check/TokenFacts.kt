@@ -21,6 +21,8 @@ data class TokenFacts(
     val oldestPoolCreatedAt: Instant? = null,
     /** 24 hour price change of the biggest pool, in percent. */
     val priceChange24hPct: Double? = null,
+    /** True when the token was only the second coin in every pool we were shown. */
+    val poolsAreQuoteSideOnly: Boolean = false,
 )
 
 enum class Verdict { SAFE, CAREFUL, DANGER }
@@ -36,4 +38,6 @@ data class TokenReport(
     val reasons: List<Reason>,
     /** False when the main checks had nothing to go on. */
     val enoughData: Boolean,
+    /** An honest caveat about the data, shown under the reasons. */
+    val note: String? = null,
 )

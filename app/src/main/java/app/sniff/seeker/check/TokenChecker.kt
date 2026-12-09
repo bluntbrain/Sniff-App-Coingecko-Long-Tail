@@ -58,7 +58,7 @@ class TokenChecker(
             )
         }
 
-        val poolsPart = pools.okBody()?.let(TokenParser::parsePools)
+        val poolsPart = pools.okBody()?.let { TokenParser.parsePools(it, address) }
         val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart)
         return CheckOutcome.Found(VerdictRules.judge(facts, now()))
     }

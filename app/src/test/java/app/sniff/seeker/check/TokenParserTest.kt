@@ -34,7 +34,7 @@ class TokenParserTest {
 
     @Test
     fun `reads pools, sums them and finds the oldest`() {
-        val pools = TokenParser.parsePools(Fixtures.POOLS)!!
+        val pools = TokenParser.parsePools(Fixtures.POOLS, Fixtures.ADDRESS)!!
         assertEquals(2, pools.poolCount)
         assertEquals(4_200_000.5, pools.liquidityUsd!!, 0.001)
         assertEquals(8_900_000.1, pools.volume24hUsd!!, 0.001)
@@ -44,7 +44,7 @@ class TokenParserTest {
 
     @Test
     fun `an empty pool list is zero pools with unknown numbers`() {
-        val pools = TokenParser.parsePools(Fixtures.POOLS_EMPTY)!!
+        val pools = TokenParser.parsePools(Fixtures.POOLS_EMPTY, Fixtures.ADDRESS)!!
         assertEquals(0, pools.poolCount)
         assertNull(pools.liquidityUsd)
         assertNull(pools.oldestPoolCreatedAt)
@@ -65,6 +65,7 @@ class TokenParserTest {
 
         val pools = TokenParser.parsePools(
             """{"data":[{"attributes":{"pool_created_at":"yesterday","reserve_in_usd":null}},{"nope":1}]}""",
+            Fixtures.ADDRESS,
         )!!
         assertEquals(2, pools.poolCount)
         assertNull(pools.liquidityUsd)
@@ -78,15 +79,15 @@ class TokenParserTest {
         assertNull(TokenParser.parseToken(""))
         assertNull(TokenParser.parseToken("""{"error":"upstream_error"}"""))
         assertNull(TokenParser.parseToken("""{"data":[]}"""))
-        assertNull(TokenParser.parsePools("""{"data":{}}"""))
-        assertNull(TokenParser.parsePools("nope"))
+        assertNull(TokenParser.parsePools("""{"data":{}}""", Fixtures.ADDRESS))
+        assertNull(TokenParser.parsePools("nope", Fixtures.ADDRESS))
     }
 
     @Test
     fun `facts prefer token totals and fall back to pool sums`() {
         val info = TokenParser.parseToken(Fixtures.INFO)
         val token = TokenParser.parseToken(Fixtures.TOKEN)
-        val pools = TokenParser.parsePools(Fixtures.POOLS)
+        val pools = TokenParser.parsePools(Fixtures.POOLS, Fixtures.ADDRESS)
 
         val full = TokenParser.facts(Fixtures.ADDRESS, info, token, pools)
         assertEquals("Bonk", full.name)

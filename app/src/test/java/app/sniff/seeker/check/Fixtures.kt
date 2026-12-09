@@ -26,10 +26,12 @@ object Fixtures {
         {"data":[
           {"id":"solana_pool1","type":"pool","attributes":{
             "name":"Bonk / SOL","pool_created_at":"2023-01-05T10:00:00Z","reserve_in_usd":"3000000.5",
-            "volume_usd":{"h24":"5000000"},"price_change_percentage":{"h24":"-3.2"}}},
+            "volume_usd":{"h24":"5000000"},"price_change_percentage":{"h24":"-3.2"}},
+            "relationships":{"base_token":{"data":{"id":"solana_$ADDRESS","type":"token"}}}},
           {"id":"solana_pool2","type":"pool","attributes":{
             "name":"Bonk / USDC","pool_created_at":"2022-12-25T08:30:00Z","reserve_in_usd":"1200000",
-            "volume_usd":{"h24":"3900000.1"},"price_change_percentage":{"h24":"-2.9"}}}
+            "volume_usd":{"h24":"3900000.1"},"price_change_percentage":{"h24":"-2.9"}},
+            "relationships":{"base_token":{"data":{"id":"solana_$ADDRESS","type":"token"}}}}
         ]}
     """.trimIndent()
 
