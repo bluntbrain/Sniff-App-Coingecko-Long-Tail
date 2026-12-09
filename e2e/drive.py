@@ -46,7 +46,9 @@ def log(msg):
 def shot(name):
     global step_no
     step_no += 1
-    path = os.path.join(OUT, f"{step_no:02d}-{name}.png")
+    # Artifact uploads reject some characters in file names, such as a colon.
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-")
+    path = os.path.join(OUT, f"{step_no:02d}-{safe}.png")
     with open(path, "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
     log(f"screenshot {path}")
@@ -225,7 +227,7 @@ def main():
         step(f"{name}: address field found", target is not None)
         tap_bounds(target)
         time.sleep(1)
-        shell(f"input text {address}")
+        step(f"{name}: full address typed", type_address(address))
         shell("input keyevent 111")  # ESC: hides a soft keyboard if one came up
         time.sleep(1)
         shot(f"{name}-address-typed")
@@ -251,6 +253,22 @@ def main():
     shot("share-result")
 
     finish()
+
+
+def type_address(address):
+    """Types in short pieces and checks the box shows every character. Retries if not."""
+    for _ in range(3):
+        for i in range(0, len(address), 6):
+            shell(f"input text {address[i:i + 6]}")
+            time.sleep(0.4)
+        time.sleep(1)
+        if find(dump(), text=address):
+            return True
+        log("typed text did not match, clearing and retrying: " + " | ".join(texts())[:300])
+        shell("input keyevent 123")  # move to the end
+        shell("input keyevent " + " ".join(["67"] * 70))  # delete everything
+        time.sleep(1)
+    return False
 
 
 def wait_scroll_for(text):

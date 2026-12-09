@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         else -> HomeScreen(
-                            state = check,
+                            state = check.copy(input = checkViewModel.input),
                             walletAddress = wallet.address,
                             onInputChange = checkViewModel::onInputChange,
                             onPaste = { clipboardText()?.let(checkViewModel::onPaste) },

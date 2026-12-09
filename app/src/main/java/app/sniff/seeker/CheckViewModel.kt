@@ -1,5 +1,8 @@
 package app.sniff.seeker
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.sniff.seeker.check.AddressFinder
@@ -42,17 +45,25 @@ class CheckViewModel : ViewModel() {
     private val _state = MutableStateFlow(CheckUiState())
     val state: StateFlow<CheckUiState> = _state.asStateFlow()
 
+    /**
+     * The text in the address box. Compose state, not part of the flow above: a text
+     * field fed through a flow can drop characters when they arrive quickly.
+     */
+    var input by mutableStateOf("")
+        private set
+
     private var job: Job? = null
 
     fun onInputChange(text: String) {
         // Addresses never contain spaces or line breaks, and pasted text often does.
         val cleaned = text.filterNot { it.isWhitespace() }.take(MAX_INPUT)
+        input = cleaned
         _state.update { it.copy(input = cleaned, problem = null) }
     }
 
     fun check() {
         if (_state.value.loading) return
-        val input = _state.value.input
+        val input = this.input
         _state.update { it.copy(loading = true, problem = null, alternatives = emptyList(), sentence = null) }
         job = viewModelScope.launch {
             val outcome = checker.check(input)
@@ -83,6 +94,7 @@ class CheckViewModel : ViewModel() {
     /** Checks an address the user picked or shared, replacing whatever is on screen. */
     fun checkAddress(address: String) {
         job?.cancel()
+        input = address
         _state.update { CheckUiState(input = address) }
         check()
     }
@@ -97,6 +109,7 @@ class CheckViewModel : ViewModel() {
             checkAddress(address)
         } else {
             job?.cancel()
+            input = ""
             _state.update { CheckUiState(problem = CheckMessages.nothingShared()) }
         }
     }
@@ -107,6 +120,7 @@ class CheckViewModel : ViewModel() {
     /** Leaves the result screen and gets ready for the next address. */
     fun closeReport() {
         job?.cancel()
+        input = ""
         _state.update { CheckUiState() }
     }
 
