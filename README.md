@@ -23,9 +23,10 @@ In the Android app:
 - **What the rules look at:** how much money is in the token's trading pools, how old the oldest pool we can see is, how much of the supply the 10 biggest wallets hold, how much traded in the last day, a big price fall in the last day, and whether CoinGecko lists the token.
 - **Right pools only.** A token's pool list also includes pools where it is just the second coin. Sniff judges from pools where the token is the main coin, and adds a note if it had to fall back.
 - **Honest gaps.** If a number is missing the reason says "Not enough data", and a token with missing liquidity or age data is never marked Looks normal.
-- **Who holds it.** The share held by the 10 biggest wallets, the number of holders and the top three wallets. If CoinGecko has no holder data the card says so.
+- **Who holds it.** The share held by the 10 biggest wallets, the number of holders and the top three wallets. If CoinGecko has no holder data the card says so. 50% or more in the top 10 makes the verdict Careful, and 80% or more makes it Looks dangerous.
+- **One exception for big listed tokens.** If CoinGecko lists the token and it has at least $250K in its pools, top-10 concentration does not lower the verdict, because the biggest wallets of such tokens are usually trading pools and exchanges. The card still shows the number, with a note saying so. Unlisted tokens and tokens under $250K get the strict rule.
 - **Dip check.** Says whether the token is dipping and by how much, from the last hour and last day of its biggest pool, and whether trading is busier or quieter than usual. It describes what happened. It does not predict anything and never changes the verdict.
-- **Tokens with stronger basics.** Under a Careful or Looks dangerous verdict, up to three tappable tokens from CoinGecko's trending Solana pools whose pool passes the same rules. Tap one to run the full check on it. They are trending tokens, not tokens similar to the one you checked, and holders are only checked once you tap.
+- **Tokens with stronger basics.** Under a Careful or Looks dangerous verdict, up to three tappable tokens. Sniff asks CoinGecko's megafilter for Solana pools that meet the rules' own minimums (at least $50K in the pool, at least 30 days old, at least $1K traded in a day, no fall of 50% or more, top 10 wallets under 50%, listed on CoinGecko), then runs the pool rules on the answer itself. If that call fails or has nothing, it falls back to trending pools. They are not tokens similar to the one you checked, and the card never calls them safe. Tap one to run the full check on it.
 - **Share to check.** Share text or a link from another app and pick Sniff. It finds the Solana address in the text and checks it.
 - **Scan a QR code.** The camera reads a QR code on the phone (CameraX and ZXing, no picture leaves the device). Camera permission is asked for when you open the scan screen, with a way forward if you say no.
 - **One plain sentence.** After the rules decide the verdict, the proxy writes one sentence about it with a language model. It is labelled as AI-written, it never changes the verdict, and the app drops it if it argues with the verdict or fails to arrive, and shows its own line instead.
@@ -44,13 +45,13 @@ What the rules do not check yet: whether the contract can mint or freeze, or any
 | | |
 | --- | --- |
 | Builds | `./gradlew assembleDebug` makes a debug APK (about 18 MB) |
-| Unit tests | 101 pass: the rules, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
+| Unit tests | 107 pass: the rules, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
 | Real data | The parsers are tested against real responses saved from the live proxy (Bonk token, info, pools, top holders, and trending pools) |
 | Live proxy | The app's own check code was run on a computer against the live proxy for Wrapped SOL, Bonk and USDC. `/api/explain` was called by hand and answered |
 | Screens | The home, result and wallet screens were rendered to images on a computer before holders, dip check, alternatives and scan were added. The new cards and the scan screen have not been looked at |
 | Emulator | [`e2e-emulator.yml`](.github/workflows/e2e-emulator.yml) drives the app and a mock wallet on an emulator. See [docs/SETUP.md](docs/SETUP.md) for what its last run showed |
 | Not done | Nothing has been tried on a real phone: not the app, the share sheet, the camera scan or a real wallet app |
-| Not on the proxy | The CoinGecko megafilter route is not on the proxy's allow-list, so alternatives use trending pools |
+| Megafilter | The route is in the proxy code and the app uses it, with tests against a fake proxy. It has not been checked against the live proxy yet |
 
 ## The problem
 
@@ -128,7 +129,7 @@ Headlines are set in Fredoka and body text in Nunito, both under the Open Font L
 ## What's next
 
 - Try everything on a real Seeker: share sheet, camera scan and a real wallet.
-- Alternatives that are similar to the checked token (needs the megafilter route on the proxy).
+- Alternatives that are similar to the checked token (same category or story).
 - The designed Dip Check, comparing with similar tokens.
 - A watchlist, and Buy via wallet with Mobile Wallet Adapter.
 

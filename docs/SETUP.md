@@ -55,7 +55,7 @@ Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code i
 - **Verdict.** `app/src/main/java/app/sniff/seeker/check/VerdictRules.kt` turns the numbers into Looks normal, Careful or Looks dangerous with two to four reasons. The thresholds are constants at the top of that file.
 - **Missing data.** A missing number becomes a "Not enough data" reason, never a pass.
 - **Dip check.** `DipCheck.kt` describes the last hour and day of the token's biggest pool. It does not affect the verdict.
-- **Alternatives.** After a Careful or Looks dangerous verdict the app fetches trending Solana pools and shows up to three whose pool passes the rules (`Alternatives.kt`).
+- **Alternatives.** After a Careful or Looks dangerous verdict the app asks the proxy's megafilter route for Solana pools that meet the rules' minimums, falls back to trending pools if that fails, and shows up to three whose pool passes the rules (`Alternatives.kt`).
 - **Sentence.** After the verdict, the app posts the verdict word and the reason texts to `/api/explain` and shows the sentence that comes back, labelled as AI-written. `Explainer.kt` drops it if the call fails or the sentence argues with the verdict.
 - **Errors.** A bad address, an unknown token, shared text with no address, no internet and rate limits each get a plain message on the home screen.
 
@@ -86,7 +86,7 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 101 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 107 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
