@@ -1,17 +1,33 @@
-*.iml
-*.jks
-*.keystore
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
+# Gradle and build output
+.gradle/
+build/
 /captures
 .externalNativeBuild
 .cxx
+.kotlin/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local machine config (SDK path, API keys). Never commit.
 local.properties
+.env
+.env.*
+secrets.properties
+keystore.properties
+
+# Signing keys. Never commit.
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.navigation/
+
+# OS
+.DS_Store
+Thumbs.db
