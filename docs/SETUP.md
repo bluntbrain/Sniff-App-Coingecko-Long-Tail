@@ -50,7 +50,7 @@ When the CoinGecko calls are added, the app will need a CoinGecko API key. Keep 
 ## Things still set to template defaults
 
 - The wallet identity in `app/src/main/java/app/sniff/seeker/MainViewModel.kt` still points at `https://yourdapp.com` with `favicon.ico`. Replace it with Sniff's real site and icon before any public build.
-- The launcher icon is still the default Android one. The puppy icon is in `design/assets/mascot/app-icon.png`.
+- The launcher icon is the puppy on Biscuit cream, as an adaptive icon. There is no monochrome (themed) layer yet.
 - There is no release signing config. Debug builds are signed with the default debug key.
 
 ## Build status
