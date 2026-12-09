@@ -1,4 +1,4 @@
-package com.kotlin_compose_minimal.ui.theme
+package app.sniff.seeker.ui.theme
 
 import android.app.Activity
 import android.os.Build
@@ -34,7 +34,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 @Composable
-fun KotlinComposeMinimalTheme(
+fun SniffTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
     dynamicColor: Boolean = true,

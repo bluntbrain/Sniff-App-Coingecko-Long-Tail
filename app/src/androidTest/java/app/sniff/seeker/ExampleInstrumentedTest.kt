@@ -1,4 +1,4 @@
-package com.kotlin_compose_minimal
+package app.sniff.seeker
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +19,6 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.kotlin_compose_minimal", appContext.packageName)
+        assertEquals("app.sniff.seeker", appContext.packageName)
     }
 }

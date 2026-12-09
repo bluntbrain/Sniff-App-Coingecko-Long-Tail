@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.kotlin_compose_minimal"
+    namespace = "app.sniff.seeker"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.kotlin_compose_minimal"
+        applicationId = "app.sniff.seeker"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

@@ -1,4 +1,4 @@
-package com.kotlin_compose_minimal
+package app.sniff.seeker
 
 import org.junit.Test
 

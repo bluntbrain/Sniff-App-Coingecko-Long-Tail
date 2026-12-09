@@ -1,4 +1,4 @@
-package com.kotlin_compose_minimal.ui.theme
+package app.sniff.seeker.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
