@@ -1,5 +1,6 @@
 package app.sniff.seeker.feel
 
+import app.sniff.seeker.check.CheckProblemKind
 import app.sniff.seeker.check.Verdict
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -23,6 +24,19 @@ class MascotAssetsTest {
         assertEquals(MascotState.CAREFUL, MascotAssets.forVerdict(Verdict.CAREFUL, enoughData = true))
         assertEquals(MascotState.DANGER, MascotAssets.forVerdict(Verdict.DANGER, enoughData = true))
         assertEquals(MascotState.NO_DATA, MascotAssets.forVerdict(Verdict.CAREFUL, enoughData = false))
+    }
+
+    @Test
+    fun `failed checks and the wallet screen pick their moods`() {
+        assertEquals(MascotState.EMPTY, MascotAssets.forProblem(CheckProblemKind.NOT_FOUND))
+        assertEquals(MascotState.EMPTY, MascotAssets.forProblem(CheckProblemKind.NOTHING_SHARED))
+        for (kind in listOf(CheckProblemKind.BAD_ADDRESS, CheckProblemKind.RATE_LIMITED, CheckProblemKind.OFFLINE, CheckProblemKind.SERVER)) {
+            assertEquals(MascotState.ERROR, MascotAssets.forProblem(kind))
+        }
+        assertEquals(MascotState.CONNECTED, MascotAssets.forWallet(busy = false, hasProblem = false, connected = true))
+        assertEquals(MascotState.IDLE, MascotAssets.forWallet(busy = false, hasProblem = false, connected = false))
+        assertEquals(MascotState.ERROR, MascotAssets.forWallet(busy = false, hasProblem = true, connected = true))
+        assertEquals(MascotState.LOADING, MascotAssets.forWallet(busy = true, hasProblem = true, connected = true))
     }
 
     @Test
@@ -55,6 +69,8 @@ class MascotAssetsTest {
             assertTrue(state.name, "loop_${state.key}" in loops)
             assertTrue(state.name, "poster_${state.key}" in posters)
         }
+        // Every mood has at least a poster, so none falls back to the old stills.
+        assertTrue(MascotState.entries.all { "poster_${it.key}" in posters })
         // Every loop has a still to fall back on.
         assertTrue(loops.all { it.replaceFirst("loop_", "poster_") in posters })
     }

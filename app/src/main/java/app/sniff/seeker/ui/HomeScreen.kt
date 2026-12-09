@@ -50,6 +50,7 @@ import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.LoadingDots
+import app.sniff.seeker.feel.MascotAssets
 import app.sniff.seeker.feel.MascotState
 import app.sniff.seeker.feel.pressSquash
 import app.sniff.seeker.feel.rememberHaptic
@@ -100,7 +101,8 @@ fun HomeScreen(
 
             when {
                 state.loading -> MascotLoop(MascotState.LOADING, fallback = R.drawable.sniff_sniffing)
-                state.problem != null -> MascotLoop(MascotState.ERROR, fallback = R.drawable.sniff_tilt)
+                state.problem != null ->
+                    MascotLoop(MascotAssets.forProblem(state.problem.kind), fallback = R.drawable.sniff_tilt)
                 else -> MascotLoop(MascotState.IDLE, fallback = R.drawable.sniff_nose_up)
             }
 

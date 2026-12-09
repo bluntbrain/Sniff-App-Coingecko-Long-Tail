@@ -32,7 +32,7 @@ In the Android app:
 - **One plain sentence.** After the rules decide the verdict, the proxy writes one sentence about it with a language model. It is labelled as AI-written, it never changes the verdict, and the app drops it if it argues with the verdict or fails to arrive, and shows its own line instead.
 - **Onboarding.** Three slides the first time the app opens, with Skip and Get started. Shown once.
 - **Haptics.** A light click on taps, a double tick when a wallet connects, a sign-in works or a QR code is read, a triple buzz on errors, and a verdict buzz that gets stronger from Looks normal to Careful to Looks dangerous. Silent if touch feedback is off in the phone's settings.
-- **Motion.** The mascot plays a short silent looping video on the home screen, while loading, and for Looks normal and Careful, with a still picture as the fallback. Other moods (Looks dangerous, not enough data, errors) still use a still picture. Buttons squash when pressed, result cards slide in one after another, the verdict card washes into its colour, and Looks dangerous gives a short shake. With animations removed in the phone's settings, nothing moves and the videos are replaced by stills.
+- **Motion.** The mascot plays a short silent looping video on the home screen, while loading, and for Looks normal and Careful, with a still picture as the fallback. The other moods (Looks dangerous, not enough data, wallet connected, nothing found, errors) show a still picture for now. Buttons squash when pressed, result cards slide in one after another, the verdict card washes into its colour, and Looks dangerous gives a short shake. With animations removed in the phone's settings, nothing moves and the videos are replaced by stills.
 - **Friendly errors** for a bad address, a token CoinGecko doesn't know, shared text with no address, no internet and too many requests.
 - **Wallet connect (optional).** Connect a Solana wallet, sign a short sign-in message, disconnect. Checking tokens does not need it. It uses Solana mainnet-beta for wallet connect and message signing only. The app makes no transactions and never touches funds.
 - **Light and dark**, following the phone.
@@ -48,7 +48,7 @@ What the rules do not check yet: whether the contract can mint or freeze, or any
 | | |
 | --- | --- |
 | Builds | `./gradlew assembleDebug` makes a debug APK (about 18.6 MB) |
-| Unit tests | 124 pass: the rules, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
+| Unit tests | 125 pass: the rules, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
 | Real data | The parsers are tested against real responses saved from the live proxy (Bonk token, info, pools, top holders, and trending pools) |
 | Live proxy | The app's own check code was run on a computer against the live proxy for Wrapped SOL, Bonk and USDC. `/api/explain` was called by hand and answered |
 | Screens | The home, result and wallet screens were rendered to images on a computer before holders, dip check, alternatives and scan were added. The new cards and the scan screen have not been looked at |

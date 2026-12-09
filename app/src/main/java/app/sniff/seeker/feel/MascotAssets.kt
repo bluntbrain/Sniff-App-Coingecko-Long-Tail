@@ -1,5 +1,6 @@
 package app.sniff.seeker.feel
 
+import app.sniff.seeker.check.CheckProblemKind
 import app.sniff.seeker.check.Verdict
 
 /** The moods the mascot can be shown in. [key] is the word used in the art file names. */
@@ -36,6 +37,20 @@ object MascotAssets {
         verdict == Verdict.SAFE -> MascotState.NORMAL
         verdict == Verdict.CAREFUL -> MascotState.CAREFUL
         else -> MascotState.DANGER
+    }
+
+    /** A check that failed. "Nothing there" problems get the empty basket, the rest the error puppy. */
+    fun forProblem(kind: CheckProblemKind): MascotState = when (kind) {
+        CheckProblemKind.NOT_FOUND, CheckProblemKind.NOTHING_SHARED -> MascotState.EMPTY
+        else -> MascotState.ERROR
+    }
+
+    /** The wallet screen: busy wins, then a problem, then connected. */
+    fun forWallet(busy: Boolean, hasProblem: Boolean, connected: Boolean): MascotState = when {
+        busy -> MascotState.LOADING
+        hasProblem -> MascotState.ERROR
+        connected -> MascotState.CONNECTED
+        else -> MascotState.IDLE
     }
 
     /** With animations removed on the phone, a loop is never played: the poster stands in. */
