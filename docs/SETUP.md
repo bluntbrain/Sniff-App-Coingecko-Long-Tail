@@ -8,7 +8,7 @@ What you need to run the Sniff Android app on your side.
 | --- | --- | --- |
 | Android Studio | Latest stable | It needs to support Android Gradle Plugin 9.3.2, which this project uses. |
 | JDK | 21 | The Gradle daemon is pinned to Java 21 in `gradle/gradle-daemon-jvm.properties`. Android Studio's bundled JDK works if it is 21; otherwise Gradle can download one for you. |
-| Android SDK | Platform 37 | `compileSdk` and `targetSdk` are 37. Android Studio offers to install it on first sync. |
+| Android SDK | Platform 37, Build-Tools 36.0.0 | `compileSdk` and `targetSdk` are 37. Android Studio and the Gradle build both install missing pieces once the licences are accepted. |
 | A device | Android 8.0 or newer | A Solana Seeker, another Android phone, or an emulator. `minSdk` is 26. |
 | A wallet app | Any wallet that supports Mobile Wallet Adapter | On a Seeker the built-in Seed Vault Wallet works. On another phone or an emulator, install a Mobile Wallet Adapter wallet such as Phantom or Solflare and set it up first. |
 
@@ -55,6 +55,15 @@ When the CoinGecko calls are added, the app will need a CoinGecko API key. Keep 
 
 ## Build status
 
-The build has not been run yet. The project was imported and renamed in a cloud environment that blocks `dl.google.com`, the host the Android SDK and the Android Gradle Plugin are downloaded from, so `./gradlew assembleDebug` could not run there.
+Verified. `./gradlew assembleDebug` builds cleanly from a fresh clone, and the unit tests pass (`./gradlew testDebugUnitTest`).
 
-The first build must be run locally with Android Studio. If anything fails, the error from that first sync or build is the place to start.
+| | |
+| --- | --- |
+| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 12 MB, not committed) |
+| Application id | `app.sniff.seeker` |
+| App name and icon | Sniff, with the puppy launcher icon |
+| Built with | JDK 21, Gradle 9.7.1, Android Gradle Plugin 9.3.2, SDK Platform 37, Build-Tools 36.0.0 |
+
+The build was run on Linux with the Android command-line tools. It has not been installed on a device or an emulator yet, so the wallet connect flow is untested. That first run on a Seeker or an emulator is still to do.
+
+The first build needs internet access to `dl.google.com`, `services.gradle.org` and Maven Central.
