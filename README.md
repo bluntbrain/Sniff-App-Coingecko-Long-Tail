@@ -23,7 +23,7 @@ In the Android app:
 - **What the rules look at:** how much money is in the token's trading pools, how old the oldest pool we can see is, how much traded in the last day, a big price fall in the last day, and whether CoinGecko lists the token.
 - **Honest gaps.** If a number is missing the reason says "Not enough data", and a token with missing liquidity or age data is never marked Looks normal.
 - **Friendly errors** for a bad address, a token CoinGecko doesn't know, no internet and too many requests.
-- **Wallet connect (optional).** Connect a Solana wallet, sign a short sign-in message, disconnect. Checking tokens does not need it.
+- **Wallet connect (optional).** Connect a Solana wallet, sign a short sign-in message, disconnect. Checking tokens does not need it. It uses Solana mainnet-beta for wallet connect and message signing only. The app makes no transactions and never touches funds.
 - **Light and dark**, following the phone.
 
 Behind it:
@@ -37,7 +37,7 @@ What the rules do not check yet: who holds the token, whether the contract can m
 | | |
 | --- | --- |
 | Builds | `./gradlew assembleDebug` makes a debug APK (about 12.7 MB) |
-| Unit tests | 55 pass: the rules, the JSON parsing, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
+| Unit tests | 58 pass: the rules, the JSON parsing, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
 | Screens | Rendered to images on a computer and looked at, in light and dark |
 | Not done | The app has not been installed on a phone or emulator |
 | Not done | The app has not called the live proxy, so real CoinGecko responses have not been through the parser. The test data follows CoinGecko's documented format |

@@ -54,6 +54,19 @@ class WalletControllerTest {
         assertEquals("Sniff", identity.name)
         assertEquals("https://sniff.bluntbrain.com", identity.uri)
         assertEquals("images/app-icon.png", identity.icon)
+        assertEquals("solana:mainnet", wallet.configs.single().chain)
+    }
+
+    @Test
+    fun `the whole flow never asks the wallet for a transaction`() = runBlocking {
+        val c = controller()
+        c.start()
+        c.connect(Unit)
+        c.signIn(Unit)
+        c.signIn(Unit)
+        c.disconnect()
+        assertEquals(0, wallet.transactionRequests)
+        assertEquals(2, wallet.signedMessages.size)
     }
 
     @Test

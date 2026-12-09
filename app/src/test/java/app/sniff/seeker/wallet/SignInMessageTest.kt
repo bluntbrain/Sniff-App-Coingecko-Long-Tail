@@ -1,5 +1,6 @@
 package app.sniff.seeker.wallet
 
+import java.io.File
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,5 +59,21 @@ class SignInMessageTest {
         assertEquals("images/app-icon.png", SniffIdentity.ICON)
         assertFalse(SniffIdentity.URI.contains("yourdapp"))
         assertEquals(SniffIdentity.dappIdentity, SniffIdentity.config.identity)
+    }
+
+    @Test
+    fun `wallet chain is Solana mainnet`() {
+        assertEquals("solana:mainnet", SniffIdentity.CHAIN)
+        assertEquals("solana:mainnet", SniffIdentity.config.chain)
+    }
+
+    @Test
+    fun `app code never calls a transaction API`() {
+        // Sniff is sign-only. This fails if anyone adds a call that signs or sends a transaction.
+        val banned = Regex("signTransactions|signAndSendTransactions|sendTransaction|\\.transact\\(")
+        val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
+        assertTrue("no sources found from ${File(".").absolutePath}", sources.size > 5)
+        val hits = sources.filter { banned.containsMatchIn(it.readText()) }.map { it.name }
+        assertEquals(emptyList<String>(), hits)
     }
 }

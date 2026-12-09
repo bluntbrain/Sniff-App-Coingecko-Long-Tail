@@ -13,9 +13,9 @@ object SniffIdentity {
 
     const val DOMAIN = "sniff.bluntbrain.com"
 
-    // Sniff only asks for a connection and a message signature, so the cluster does not
-    // matter yet. Switch to "solana:mainnet" when Buy via wallet lands.
-    const val CHAIN = "solana:devnet"
+    // Solana mainnet (mainnet-beta). Sniff uses the wallet only to connect and to sign a
+    // text message. It never builds, requests or sends a transaction, and never moves funds.
+    const val CHAIN = "solana:mainnet"
 
     val dappIdentity = DappIdentity(NAME, URI, ICON)
 

@@ -70,13 +70,20 @@ class FakeWallet : SeekerLink<Unit>, SeekerWallet {
         return messages.map(signedPayload)
     }
 
-    override suspend fun signTransactions(transactions: List<ByteArray>): List<ByteArray> =
-        error("not used")
+    var transactionRequests = 0
+
+    override suspend fun signTransactions(transactions: List<ByteArray>): List<ByteArray> {
+        transactionRequests++
+        error("Sniff must never ask a wallet to sign a transaction")
+    }
 
     override suspend fun signAndSendTransactions(
         transactions: List<ByteArray>,
         options: SeekerSignAndSendOptions?,
-    ): List<ByteArray> = error("not used")
+    ): List<ByteArray> {
+        transactionRequests++
+        error("Sniff must never ask a wallet to send a transaction")
+    }
 
     companion object {
         const val ADDRESS = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"

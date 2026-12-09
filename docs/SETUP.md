@@ -65,7 +65,7 @@ The wallet screen opens from the button at the top right of the home screen. It 
 - **Disconnect.** Clears the saved token.
 - **Problems.** No wallet app, a declined request and a failed connection each get a plain message on screen.
 
-The chain is set to `solana:devnet`. Connecting and signing a message do not depend on it. Switch it to mainnet when Buy via wallet is added.
+The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app uses the wallet only to connect and to sign a text message. It never builds, requests or sends a transaction, and never moves funds. A unit test fails if a transaction call is added.
 
 ## Things still to do
 
@@ -75,7 +75,7 @@ The chain is set to `solana:devnet`. Connecting and signing a message do not dep
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 55 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 58 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
