@@ -1,0 +1,231 @@
+// Local checks for the proxy. Runs the handler with a fake fetch, no network.
+//   node proxy/test.mjs
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+
+process.env.COINGECKO_API_KEY = 'test-coingecko-value';
+delete process.env.OPENROUTER_API_KEY;
+delete process.env.APP_SHARED_SECRET;
+
+const { handler, _reset } = require('./netlify/functions/api.js');
+
+const ADDR = 'So11111111111111111111111111111111111111112';
+const POOL = '58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2';
+
+let calls = [];
+let nextResponse = null;
+globalThis.fetch = async (url, options) => {
+  calls.push({ url: String(url), options });
+  if (nextResponse) return nextResponse;
+  return new Response(JSON.stringify({ data: { id: 'fake' } }), { status: 200 });
+};
+
+let ipCounter = 0;
+function req(path, opts = {}) {
+  return handler({
+    httpMethod: opts.method || 'GET',
+    path,
+    headers: { 'x-nf-client-connection-ip': opts.ip || `10.0.0.${++ipCounter}`, ...(opts.headers || {}) },
+    queryStringParameters: opts.query || {},
+    body: opts.body || null,
+  });
+}
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test('ping returns ok', async () => {
+  const r = await req('/api/ping');
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(JSON.parse(r.body), { ok: true });
+  assert.equal(r.headers['Access-Control-Allow-Origin'], '*');
+  assert.ok(r.headers['x-sniff-plan']);
+  assert.equal(calls.length, 0);
+});
+
+test('every allow-listed route forwards to CoinGecko with the key header', async () => {
+  const S = '/onchain/networks/solana';
+  const paths = [
+    `${S}/tokens/${ADDR}/info`,
+    `${S}/tokens/${ADDR}`,
+    `${S}/tokens/${ADDR}/pools`,
+    `${S}/tokens/${ADDR}/top_holders`,
+    `${S}/pools/${POOL}`,
+    `${S}/pools/${POOL}/ohlcv/hour`,
+    `${S}/pools/${POOL}/trades`,
+    `${S}/trending_pools`,
+    '/onchain/search/pools',
+  ];
+  for (const p of paths) {
+    calls = [];
+    const r = await req('/api' + p);
+    assert.equal(r.statusCode, 200, p);
+    assert.equal(calls.length, 1, p);
+    assert.ok(calls[0].url.startsWith('https://pro-api.coingecko.com/api/v3' + p), calls[0].url);
+    assert.equal(calls[0].options.headers['x-cg-pro-api-key'], 'test-coingecko-value');
+    assert.equal(calls[0].options.method, 'GET');
+  }
+});
+
+test('function path prefix also works', async () => {
+  const r = await req('/.netlify/functions/api/ping');
+  assert.equal(r.statusCode, 200);
+});
+
+test('anything off the allow-list is 404 and never reaches upstream', async () => {
+  for (const p of [
+    '/api/coins/markets',
+    '/api/simple/price',
+    '/api/key',
+    '/api/onchain/networks/eth/tokens/' + ADDR,
+    '/api/onchain/networks/solana/tokens/' + ADDR + '/info/extra',
+    '/api/onchain/networks/solana/pools/' + POOL + '/../../../key',
+    '/api/',
+  ]) {
+    calls = [];
+    const r = await req(p);
+    assert.equal(r.statusCode, 404, p);
+    assert.equal(calls.length, 0, p);
+  }
+});
+
+test('bad address and timeframe are rejected', async () => {
+  calls = [];
+  for (const bad of ['abc', '0OIl' + 'a'.repeat(40), 'a'.repeat(45), '%2e%2e', ADDR.slice(0, 31)]) {
+    const r = await req(`/api/onchain/networks/solana/tokens/${bad}/info`);
+    assert.equal(r.statusCode, 400, bad);
+    assert.equal(JSON.parse(r.body).error, 'invalid_address');
+  }
+  const r = await req(`/api/onchain/networks/solana/pools/${POOL}/ohlcv/week`);
+  assert.equal(r.statusCode, 400);
+  assert.equal(JSON.parse(r.body).error, 'invalid_timeframe');
+  assert.equal(calls.length, 0);
+});
+
+test('only allow-listed query params are forwarded', async () => {
+  calls = [];
+  const r = await req(`/api/onchain/networks/solana/pools/${POOL}/ohlcv/day`, {
+    query: { limit: '30', aggregate: '1', x_cg_pro_api_key: 'nope', evil: '1' },
+  });
+  assert.equal(r.statusCode, 200);
+  const u = new URL(calls[0].url);
+  assert.deepEqual([...u.searchParams.keys()].sort(), ['aggregate', 'limit']);
+
+  calls = [];
+  const bad = await req(`/api/onchain/networks/solana/pools/${POOL}/ohlcv/day`, { query: { limit: '30&x=1' } });
+  assert.equal(bad.statusCode, 400);
+  assert.equal(calls.length, 0);
+
+  calls = [];
+  await req('/api/onchain/search/pools', { query: { query: 'bonk', network: 'eth' } });
+  assert.equal(new URL(calls[0].url).searchParams.get('network'), 'solana');
+});
+
+test('cache headers: 60s for token data, 1 hour for OHLCV, and memory cache hits', async () => {
+  _reset();
+  calls = [];
+  const a = await req(`/api/onchain/networks/solana/tokens/${ADDR}`);
+  assert.match(a.headers['Cache-Control'], /s-maxage=60\b/);
+  assert.equal(a.headers['x-sniff-cache'], 'miss');
+  const b = await req(`/api/onchain/networks/solana/tokens/${ADDR}`);
+  assert.equal(b.headers['x-sniff-cache'], 'hit');
+  assert.equal(calls.length, 1);
+  const c = await req(`/api/onchain/networks/solana/pools/${POOL}/ohlcv/hour`);
+  assert.match(c.headers['Cache-Control'], /s-maxage=3600\b/);
+});
+
+test('upstream error bodies are never echoed', async () => {
+  _reset();
+  nextResponse = new Response('{"error":"bad key test-coingecko-value"}', { status: 401 });
+  const r = await req(`/api/onchain/networks/solana/tokens/${ADDR}/info`);
+  nextResponse = null;
+  assert.equal(r.statusCode, 502);
+  assert.ok(!r.body.includes('test-coingecko-value'));
+  assert.equal(r.headers['Cache-Control'], 'no-store');
+});
+
+test('bodies and other methods are rejected', async () => {
+  assert.equal((await req('/api/ping', { body: '{"a":1}' })).statusCode, 400);
+  assert.equal((await req('/api/ping', { method: 'POST' })).statusCode, 405);
+  assert.equal((await req('/api/ping', { method: 'DELETE' })).statusCode, 405);
+  assert.equal((await req('/api/ping', { method: 'OPTIONS' })).statusCode, 204);
+});
+
+test('rate limit: 30 per minute per IP', async () => {
+  _reset();
+  for (let i = 0; i < 30; i++) {
+    assert.equal((await req('/api/ping', { ip: '9.9.9.9' })).statusCode, 200, `request ${i + 1}`);
+  }
+  const blocked = await req('/api/ping', { ip: '9.9.9.9' });
+  assert.equal(blocked.statusCode, 429);
+  assert.ok(Number(blocked.headers['Retry-After']) > 0);
+  assert.equal((await req('/api/ping', { ip: '9.9.9.10' })).statusCode, 200);
+});
+
+test('shared secret is enforced when set', async () => {
+  _reset();
+  process.env.APP_SHARED_SECRET = 'test-shared-value';
+  assert.equal((await req('/api/ping')).statusCode, 401);
+  assert.equal((await req('/api/ping', { headers: { 'x-sniff-key': 'wrong' } })).statusCode, 401);
+  assert.equal((await req('/api/ping', { headers: { 'x-sniff-key': 'test-shared-value' } })).statusCode, 200);
+  delete process.env.APP_SHARED_SECRET;
+});
+
+test('missing CoinGecko key gives 503', async () => {
+  _reset();
+  const saved = process.env.COINGECKO_API_KEY;
+  delete process.env.COINGECKO_API_KEY;
+  const r = await req(`/api/onchain/networks/solana/tokens/${ADDR}/info`);
+  process.env.COINGECKO_API_KEY = saved;
+  assert.equal(r.statusCode, 503);
+});
+
+test('explain: 503 without key, validates input, returns one sentence', async () => {
+  _reset();
+  const body = JSON.stringify({ verdict: 'danger', reasons: ['Top 10 wallets hold 80%', 'Liquidity is tiny'] });
+  assert.equal((await req('/api/explain', { method: 'POST', body })).statusCode, 503);
+  assert.equal((await req('/api/explain')).statusCode, 405);
+
+  process.env.OPENROUTER_API_KEY = 'test-openrouter-value';
+  assert.equal((await req('/api/explain', { method: 'POST', body: 'x'.repeat(2049) })).statusCode, 413);
+  assert.equal((await req('/api/explain', { method: 'POST', body: '{not json' })).statusCode, 400);
+  assert.equal(
+    (await req('/api/explain', { method: 'POST', body: JSON.stringify({ verdict: 'moon', reasons: ['x'] }) })).statusCode,
+    400,
+  );
+  assert.equal(
+    (await req('/api/explain', { method: 'POST', body: JSON.stringify({ verdict: 'danger', reasons: [] }) })).statusCode,
+    400,
+  );
+
+  calls = [];
+  nextResponse = new Response(
+    JSON.stringify({ choices: [{ message: { content: 'Looks dangerous: a few wallets hold most of it.\nExtra line' } }] }),
+    { status: 200 },
+  );
+  const ok = await req('/api/explain', { method: 'POST', body });
+  nextResponse = null;
+  assert.equal(ok.statusCode, 200);
+  const out = JSON.parse(ok.body);
+  assert.equal(out.verdict, 'danger');
+  assert.equal(out.sentence, 'Looks dangerous: a few wallets hold most of it.');
+  assert.equal(calls[0].url, 'https://openrouter.ai/api/v1/chat/completions');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-openrouter-value');
+  assert.ok(!ok.body.includes('test-openrouter-value'));
+  delete process.env.OPENROUTER_API_KEY;
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try {
+    await fn();
+    console.log(`ok    ${name}`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL  ${name}\n      ${e.message}`);
+  }
+}
+console.log(`\n${tests.length - failed}/${tests.length} passed`);
+process.exit(failed ? 1 : 0);
