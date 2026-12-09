@@ -8,11 +8,13 @@ import app.sniff.seeker.check.AlternativesFinder
 import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.CheckOutcome
 import app.sniff.seeker.check.CheckProblem
+import app.sniff.seeker.check.Explainer
 import app.sniff.seeker.check.HttpProxyClient
 import app.sniff.seeker.check.TokenChecker
 import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Verdict
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,12 +29,15 @@ data class CheckUiState(
     val report: TokenReport? = null,
     /** Tokens with stronger basics, loaded after a Careful or Danger verdict. */
     val alternatives: List<Alternative> = emptyList(),
+    /** One plain sentence about the verdict. Null until it arrives, or if it never does. */
+    val sentence: String? = null,
 )
 
 class CheckViewModel : ViewModel() {
     private val client = HttpProxyClient()
     private val checker = TokenChecker(client)
     private val alternatives = AlternativesFinder(client)
+    private val explainer = Explainer(client)
 
     private val _state = MutableStateFlow(CheckUiState())
     val state: StateFlow<CheckUiState> = _state.asStateFlow()
@@ -48,7 +53,7 @@ class CheckViewModel : ViewModel() {
     fun check() {
         if (_state.value.loading) return
         val input = _state.value.input
-        _state.update { it.copy(loading = true, problem = null, alternatives = emptyList()) }
+        _state.update { it.copy(loading = true, problem = null, alternatives = emptyList(), sentence = null) }
         job = viewModelScope.launch {
             val outcome = checker.check(input)
             _state.update {
@@ -62,10 +67,16 @@ class CheckViewModel : ViewModel() {
     }
 
     /** Slower, optional parts. The report is already on screen while these load. */
-    private suspend fun loadExtras(report: TokenReport) {
+    private suspend fun loadExtras(report: TokenReport) = coroutineScope {
+        launch {
+            val sentence = explainer.explain(report)
+            _state.update { if (it.report === report) it.copy(sentence = sentence) else it }
+        }
         if (report.verdict != Verdict.SAFE) {
-            val found = alternatives.find(exclude = report.facts.address)
-            _state.update { if (it.report === report) it.copy(alternatives = found) else it }
+            launch {
+                val found = alternatives.find(exclude = report.facts.address)
+                _state.update { if (it.report === report) it.copy(alternatives = found) else it }
+            }
         }
     }
 

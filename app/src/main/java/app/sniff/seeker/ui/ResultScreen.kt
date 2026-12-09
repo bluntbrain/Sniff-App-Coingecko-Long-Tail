@@ -85,6 +85,7 @@ fun ResultScreen(
     modifier: Modifier = Modifier,
     alternatives: List<Alternative> = emptyList(),
     onPickAlternative: (String) -> Unit = {},
+    sentence: String? = null,
 ) {
     val colors = Biscuit.colors
     val look = lookFor(report, colors)
@@ -126,7 +127,15 @@ fun ResultScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(look.line, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                Text(sentence ?: look.line, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                if (sentence != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Summary written by AI from the reasons below. The verdict comes from Sniff's fixed rules.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = tokenTitle(facts),

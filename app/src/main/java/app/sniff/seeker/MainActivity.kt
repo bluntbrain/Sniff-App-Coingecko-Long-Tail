@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
                             ResultScreen(
                                 report = report,
                                 alternatives = check.alternatives,
+                                sentence = check.sentence,
                                 onPickAlternative = checkViewModel::checkAddress,
                                 onBack = { checkViewModel.closeReport() },
                                 onOpenAttribution = ::openCoinGecko,

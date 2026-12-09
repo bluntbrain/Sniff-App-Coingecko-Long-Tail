@@ -7,10 +7,14 @@ import java.net.URLEncoder
 
 data class ProxyResponse(val status: Int, val body: String)
 
-/** A GET against the Sniff proxy. Throws [IOException] when the network fails. */
+/** A call to the Sniff proxy. Throws [IOException] when the network fails. */
 fun interface ProxyClient {
     @Throws(IOException::class)
     fun get(path: String, query: Map<String, String>): ProxyResponse
+
+    /** Sends a small JSON body. Only the explanation sentence uses this. */
+    @Throws(IOException::class)
+    fun post(path: String, jsonBody: String): ProxyResponse = throw IOException("post is not supported")
 }
 
 /**
@@ -27,21 +31,35 @@ class HttpProxyClient(
         val qs = query.entries.joinToString("&") { (k, v) ->
             URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8")
         }
-        val url = URL(baseUrl.trimEnd('/') + path + if (qs.isEmpty()) "" else "?$qs")
+        return call(URL(baseUrl.trimEnd('/') + path + if (qs.isEmpty()) "" else "?$qs"), null)
+    }
+
+    override fun post(path: String, jsonBody: String): ProxyResponse {
+        require(path.startsWith("/api/")) { "only proxy /api/ routes are allowed" }
+        return call(URL(baseUrl.trimEnd('/') + path), jsonBody.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun call(url: URL, body: ByteArray?): ProxyResponse {
         val connection = url.openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = "GET"
+            connection.requestMethod = if (body == null) "GET" else "POST"
             connection.connectTimeout = timeoutMs
             connection.readTimeout = timeoutMs
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setFixedLengthStreamingMode(body.size)
+                connection.outputStream.use { it.write(body) }
+            }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.use { input ->
+            val text = stream?.use { input ->
                 val bytes = input.readNBytesCompat(MAX_BODY_BYTES)
                 String(bytes, Charsets.UTF_8)
             }.orEmpty()
-            return ProxyResponse(status, body)
+            return ProxyResponse(status, text)
         } finally {
             connection.disconnect()
         }
