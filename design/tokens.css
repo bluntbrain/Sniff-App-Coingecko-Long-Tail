@@ -1,0 +1,87 @@
+/* Sniff design tokens: the Biscuit system.
+   One file, two themes. Set data-theme="light" or "dark" on <html>.
+   Everything in biscuit.css reads from here, so the real app can too. */
+
+@font-face { font-family: "Fredoka"; src: url("fonts/fredoka-latin-wght-normal.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("fonts/nunito-latin-wght-normal.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; }
+
+:root {
+  /* Type */
+  --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font-body: "Nunito", ui-rounded, system-ui, sans-serif;
+  --t-display: 600 34px/1.02 var(--font-display);
+  --t-title: 600 24px/1.1 var(--font-display);
+  --t-heading: 600 19px/1.15 var(--font-display);
+  --t-sub: 600 17px/1.15 var(--font-display);
+  --t-body: 600 15px/1.4 var(--font-body);
+  --t-small: 600 13px/1.35 var(--font-body);
+  --t-label: 800 11px/1 var(--font-body);
+
+  /* Radius */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-pill: 999px;
+
+  /* Spacing (4pt grid) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
+
+  /* Sticker edges */
+  --border-w: 2px;
+  --drop-lg: 0 4px 0 var(--outline);
+  --drop-md: 0 3px 0 var(--outline);
+  --drop-sm: 0 2px 0 var(--outline);
+
+  /* Screen */
+  --screen-w: 390px;
+  --screen-h: 844px;
+}
+
+:root, [data-theme="light"] {
+  --bg: #fbf3e4;
+  --surface: #ffffff;
+  --surface-2: #f4e8d3;
+  --text: #2b1d14;
+  --muted: #7b6758;
+  --primary: #2d5bd7;
+  --on-primary: #ffffff;
+
+  --safe: #2e9e6a;
+  --careful: #d99512;
+  --danger: #d8432f;
+  --safe-soft: #dcf3e5;
+  --careful-soft: #fbebc4;
+  --danger-soft: #fbddd6;
+  /* Slightly deeper shades, only for small verdict text on light surfaces */
+  --safe-text: #1f7a50;
+  --careful-text: #9a6700;
+  --danger-text: #c0382a;
+
+  --outline: #2b1d14;
+  --hair: rgba(43, 29, 20, 0.12);
+  --scrim: rgba(43, 29, 20, 0.45);
+}
+
+[data-theme="dark"] {
+  --bg: #1d1611;
+  --surface: #2a2019;
+  --surface-2: #372b22;
+  --text: #f8ecdb;
+  --muted: #bba896;
+  --primary: #8db0ff;
+  --on-primary: #14100c;
+
+  --safe: #5fcb95;
+  --careful: #f2c04e;
+  --danger: #f47b68;
+  --safe-soft: #1f3a2c;
+  --careful-soft: #40341a;
+  --danger-soft: #47241e;
+  --safe-text: #5fcb95;
+  --careful-text: #f2c04e;
+  --danger-text: #f47b68;
+
+  --outline: #0d0a07;
+  --hair: rgba(248, 236, 219, 0.12);
+  --scrim: rgba(0, 0, 0, 0.6);
+}
