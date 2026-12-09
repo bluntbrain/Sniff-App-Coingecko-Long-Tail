@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Biscuit background, shown for a moment before the first screen draws. -->
+    <color name="biscuit_bg">#FBF3E4</color>
+</resources>

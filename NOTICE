@@ -22,3 +22,5 @@ Fonts
 -----
 design/fonts/ contains Fredoka, Nunito, Bricolage Grotesque and DM Sans, each
 distributed under the SIL Open Font License, Version 1.1.
+app/src/main/res/font/ contains Fredoka and Nunito converted from those files
+to TrueType for Android, under the same license.
