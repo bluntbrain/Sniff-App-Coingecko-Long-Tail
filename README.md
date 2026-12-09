@@ -6,17 +6,50 @@
 
 **Before you ape, sniff it.**
 
-Sniff is a Share to Check app for Solana tokens. You see a token in a post, tap Share, pick Sniff from the Android share sheet, and get a friendly verdict in about three seconds: **Looks normal**, **Careful** or **Looks dangerous**, with the reasons in plain words. The data comes from CoinGecko.
+Sniff is a safety check for Solana tokens. Give it a token and it answers with a friendly verdict: **Looks normal**, **Careful** or **Looks dangerous**, with the reasons in plain words. The data comes from the CoinGecko API.
+
+The goal is Share to Check: see a token in a post, tap Share, pick Sniff. Today you paste the token address instead.
 
 It is being built for the CoinGecko Long Tail hackathon.
 
-> **Status:** design is done and the Android project is set up from the Solana Mobile template. The app logic is not built yet. Every token, number and post in the screens below is sample data.
+> **Status:** the app builds and can check a token from a pasted address. It has not been run on a phone yet. Most of the design below (share sheet, Dip Check, safer alternatives, watchlist) is not built. See "What works today".
+
+## What works today
+
+In the Android app:
+
+- **Paste and check.** Paste a Solana token address on the home screen and tap Check.
+- **A rule-based verdict.** Looks normal, Careful or Looks dangerous, with two to four reasons. Fixed rules decide it, not a model. The rules are in [`VerdictRules.kt`](app/src/main/java/app/sniff/seeker/check/VerdictRules.kt).
+- **What the rules look at:** how much money is in the token's trading pools, how old the oldest pool we can see is, how much traded in the last day, a big price fall in the last day, and whether CoinGecko lists the token.
+- **Honest gaps.** If a number is missing the reason says "Not enough data", and a token with missing liquidity or age data is never marked Looks normal.
+- **Friendly errors** for a bad address, a token CoinGecko doesn't know, no internet and too many requests.
+- **Wallet connect (optional).** Connect a Solana wallet, sign a short sign-in message, disconnect. Checking tokens does not need it.
+- **Light and dark**, following the phone.
+
+Behind it:
+
+- **A small proxy** in [`proxy/`](proxy/README.md) holds the CoinGecko key. The app only talks to the proxy and has no key in it.
+
+What the rules do not check yet: who holds the token, whether the contract can mint or freeze, or anything about the team. A Looks normal verdict means the basics above look fine. It does not mean the token is safe.
+
+### Verified, and not
+
+| | |
+| --- | --- |
+| Builds | `./gradlew assembleDebug` makes a debug APK (about 12.7 MB) |
+| Unit tests | 55 pass: the rules, the JSON parsing, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
+| Screens | Rendered to images on a computer and looked at, in light and dark |
+| Not done | The app has not been installed on a phone or emulator |
+| Not done | The app has not called the live proxy, so real CoinGecko responses have not been through the parser. The test data follows CoinGecko's documented format |
+| Not done | Wallet connect has not been tried with a real wallet app |
 
 ## The problem
 
 You're scrolling X or Telegram. Someone posts a new token and says it's going to 100x. Today you either buy blind, or copy the address, open three websites and check by hand. Most people buy blind.
 
-## How it works
+## How it will work
+
+This is the full design. Only the verdict and reasons exist today, from a pasted address.
 
 1. **Share.** Tap Share on a post, link or token address and pick Sniff.
 2. **Loading.** Sniff finds the token, checks liquidity and holders, and compares it with tokens like it.
@@ -26,6 +59,8 @@ You're scrolling X or Telegram. Someone posts a new token and says it's going to
 6. **Next step.** Watch it (get an alert later) or Buy via wallet.
 
 ## Dip Check
+
+Not built yet.
 
 Dip Check answers one question: how often did similar tokens fall 70% within a week?
 
@@ -37,6 +72,8 @@ It compares the token with similar Solana tokens and shows the answer as ten paw
   <img src="design/assets/banners/sniff-safer-alternatives.jpg" alt="A dangerous token on the left, three safer ones on the right" width="100%">
 </p>
 
+Not built yet.
+
 When a token comes back Careful or Looks dangerous, Sniff doesn't stop at "no". It shows two or three similar tokens, from the same category or story, that carry much less risk. Each one has its own verdict chip, age, liquidity and a one-line reason it is safer.
 
 Tap **Check this one** to open a **Why it's safer** screen that puts the two tokens side by side.
@@ -45,7 +82,7 @@ Safer isn't the same as safe. Sniff gives a quick read on risk. It is not financ
 
 ## Screens
 
-All nine screens, in light and dark. Sample data throughout.
+These are the design mockups, not screenshots of the app. All nine screens, in light and dark. Every token, number and post in them is sample data.
 
 ![All screens, light mode](design/previews/all-screens-light.png)
 
@@ -79,24 +116,27 @@ Warm paper, chunky sticker cards, rounded headlines and one denim-blue button co
 
 Headlines are set in Fredoka and body text in Nunito, both under the Open Font License. The full set of tokens, with both themes, is in [`design/tokens.css`](design/tokens.css).
 
-## The plan
+## What's next
 
-- An Android app in Kotlin and Jetpack Compose, started from the Solana Mobile Seeker template.
-- CoinGecko API for token age, liquidity, holders and price history.
-- Mobile Wallet Adapter for the Buy via wallet step.
-- An Android share target, so Sniff shows up in the share sheet of any app.
+- Share to Check: an Android share target, so Sniff shows up in the share sheet of any app.
+- Top holders, Dip Check and safer alternatives.
+- A watchlist, and Buy via wallet with Mobile Wallet Adapter.
 
 ## Run the app
 
-The Android project started from the Solana Mobile Kotlin template. Today it has one screen: connect a wallet, sign a short sign-in message, disconnect. It uses the Biscuit design and follows the phone's light or dark mode. The verdict screens are not built yet.
+The Android project started from the Solana Mobile Kotlin template (Kotlin and Jetpack Compose).
+
+```bash
+./gradlew testDebugUnitTest
+```
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-What to install, how to run it on a Seeker or an emulator, and where keys go: see [docs/SETUP.md](docs/SETUP.md).
+The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. The app needs no key. It calls the proxy at `https://sniff-api.netlify.app`.
 
-**Build verified.** `./gradlew assembleDebug` builds a debug APK (about 12.6 MB) and the 19 unit tests pass. The wallet flow is tested against a fake wallet only. It has not been run on a device or with a real wallet app yet.
+What to install, how to run it on a Seeker or an emulator, and where keys go: see [docs/SETUP.md](docs/SETUP.md).
 
 ## Repo layout
 
@@ -107,6 +147,7 @@ settings.gradle.kts   Android project (Gradle) at the repo root
 build.gradle.kts
 gradle/  gradlew
 app/                  the Android app module, package app.sniff.seeker
+proxy/                the Netlify proxy that holds the CoinGecko key
 docs/SETUP.md         what you need to build and run
 licenses/             Apache-2.0 text for the template
 design/

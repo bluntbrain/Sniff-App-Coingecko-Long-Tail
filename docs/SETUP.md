@@ -40,16 +40,23 @@ The template's starter screen, renamed to Sniff: a Seeker Connect button. Connec
 
 ## Keys and secrets
 
-Nothing in the app needs a key today.
+The app holds no key and needs none to build or run.
 
-When the CoinGecko calls are added, the app will need a CoinGecko API key. Keep it out of git:
+Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code in `proxy/`). The CoinGecko key lives only in the proxy's environment variables on Netlify. Never put it in the app, in `local.properties` that gets committed, or anywhere in git.
 
-- Put it in `local.properties` at the repository root, for example `COINGECKO_API_KEY=your-key`, or set it as an environment variable with the same name.
-- `local.properties`, `.env` files, keystores and signing keys are all listed in `.gitignore`. Please keep them there.
+`local.properties`, `.env` files, keystores and signing keys are all listed in `.gitignore`. Please keep them there.
+
+## Checking a token
+
+- **Home.** Paste a Solana token address and tap Check.
+- **Data.** The app makes three calls to the proxy for that address: token info, token totals and its pools. It never calls CoinGecko directly.
+- **Verdict.** `app/src/main/java/app/sniff/seeker/check/VerdictRules.kt` turns the numbers into Looks normal, Careful or Looks dangerous with two to four reasons. The thresholds are constants at the top of that file.
+- **Missing data.** A missing number becomes a "Not enough data" reason, never a pass.
+- **Errors.** A bad address, an unknown token, no internet and rate limits each get a plain message on the home screen.
 
 ## Wallet connect and sign in
 
-The first screen is the Sniff connect screen, in the Biscuit design, light or dark to match the phone.
+The wallet screen opens from the button at the top right of the home screen. It is optional: checking tokens does not need a wallet.
 
 - **Identity.** Wallets see the app as "Sniff", `https://sniff.bluntbrain.com`, icon `images/app-icon.png`. It is set in `app/src/main/java/app/sniff/seeker/wallet/SniffIdentity.kt`.
 - **Connect.** Opens the wallet with Mobile Wallet Adapter (through Seeker Connect) and shows the short address.
@@ -68,17 +75,17 @@ The chain is set to `solana:devnet`. Connecting and signing a message do not dep
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 19 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 55 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
-| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 12.6 MB, not committed) |
+| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 12.7 MB, not committed) |
 | Application id | `app.sniff.seeker` |
 | App name and icon | Sniff, with the puppy launcher icon |
 | Built with | JDK 21, Gradle 9.7.1, Android Gradle Plugin 9.3.2, SDK Platform 37, Build-Tools 36.0.0 |
 
-What the tests cover: the sign-in message text, the friendly error messages, and the connect, sign in, decline, no wallet, disconnect and relaunch flow, run against a fake wallet.
+What the tests cover: the verdict rules, the JSON parsing, the real HTTP client and checker against a fake proxy on localhost (bad address, not found, rate limit, server error, offline), the sign-in message, and the wallet flow against a fake wallet.
 
-What is not verified: the app has not been installed on a device or an emulator. Nobody has seen the connect screen drawn on a phone, and connect and sign in have not been tried with a real wallet app. That first run on a Seeker or an emulator is still to do.
+What is not verified: the app has not been installed on a device or an emulator. It has not called the live proxy, so real CoinGecko responses have not been through the parser. Connect and sign in have not been tried with a real wallet app. The screens were rendered to images on a computer and checked, but not seen on a phone.
 
 The first build needs internet access to `dl.google.com`, `services.gradle.org` and Maven Central.
