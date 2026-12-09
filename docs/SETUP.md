@@ -63,7 +63,10 @@ Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code i
 
 `.github/workflows/e2e-emulator.yml` runs only when someone presses Run workflow. It builds the app and Solana Mobile's mock wallet, starts an emulator, and `e2e/drive.py` taps through connect, sign in and two token checks against the live proxy, saving screenshots, a screen recording and the log as the `sniff-e2e` artifact.
 
-It has not passed yet. This section will say what a passing run showed once there is one.
+It has not passed end to end yet. What the runs so far showed:
+
+- **Run 2 (9 December 2026, commit 093be8c), on an API 34 emulator:** the app opened, connected to the mock wallet (the wallet showed the Sniff identity), signed the sign-in message and showed "Wallet connected" and "You're signed in". The run then failed while typing the token address: the test's fast typing lost characters, so no token check ran. The screenshots were not uploaded because one file name had a colon in it. Both problems have fixes pushed that have not been run yet.
+- **Not shown by any run:** a token check, share to check, the camera scan, a real wallet app or a real phone.
 
 ## Wallet connect and sign in
 
@@ -86,7 +89,7 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 107 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 108 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |

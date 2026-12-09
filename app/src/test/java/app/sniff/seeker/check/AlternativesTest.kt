@@ -125,6 +125,21 @@ class AlternativesTest {
     }
 
     @Test
+    fun `the real megafilter response gives three tokens that pass the rules`() {
+        // Saved from the live proxy on 9 December 2026 with MEGAFILTER_QUERY, first 8 pools kept.
+        val picked = Alternatives.pick(live("megafilter.json"), exclude = a, now = now)
+        assertEquals(Alternatives.MAX, picked.size)
+        assertEquals(picked.sortedByDescending { it.liquidityUsd }, picked)
+        assertEquals(picked.size, picked.map { it.address }.toSet().size)
+        picked.forEach {
+            assertTrue(it.liquidityUsd >= VerdictRules.LIQUIDITY_CAREFUL_USD)
+            assertTrue(Duration.between(it.poolCreatedAt, now) >= VerdictRules.AGE_CAREFUL)
+            assertTrue(it.volume24hUsd!! >= VerdictRules.VOLUME_CAREFUL_USD)
+            assertTrue(SolanaAddress.isValid(it.address))
+        }
+    }
+
+    @Test
     fun `megafilter results still have to pass the rules`() = runBlocking {
         val finder = AlternativesFinder(
             ProxyClient { path, _ ->

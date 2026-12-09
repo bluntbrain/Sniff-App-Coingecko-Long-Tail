@@ -30,7 +30,7 @@ object Alternatives {
     /**
      * Asks CoinGecko's megafilter for Solana pools that already meet the rules' minimums:
      * pool money, age, trading, no big fall, top 10 wallets under the Careful line, listed
-     * on CoinGecko. [pick] still runs the rules on whatever comes back.
+     * on CoinGecko. The app then orders them by pool size. [pick] still runs the rules on whatever comes back.
      */
     val MEGAFILTER_QUERY: Map<String, String> = mapOf(
         "reserve_in_usd_min" to VerdictRules.LIQUIDITY_CAREFUL_USD.toLong().toString(),
@@ -39,8 +39,11 @@ object Alternatives {
         "price_change_percentage_min" to VerdictRules.DROP_CAREFUL_PCT.toLong().toString(),
         "price_change_percentage_duration" to "24h",
         "top_10_holders_percentage_max" to VerdictRules.TOP10_CAREFUL_PCT.toLong().toString(),
+        // Known honeypots are left out. Most tokens have no honeypot result, so those stay in.
         "checks" to "on_coingecko,no_honeypot",
-        "sort" to "h24_volume_usd_desc",
+        "include_unknown_honeypot_tokens" to "true",
+        // Trending order gives a mix of tokens. By volume the page is mostly SOL and stablecoin pools.
+        "sort" to "h24_trending",
     )
 
     fun pick(body: String, exclude: String, now: Instant): List<Alternative> =
