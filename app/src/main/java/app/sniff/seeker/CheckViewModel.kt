@@ -2,11 +2,14 @@ package app.sniff.seeker
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sniff.seeker.check.Alternative
+import app.sniff.seeker.check.AlternativesFinder
 import app.sniff.seeker.check.CheckOutcome
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.check.HttpProxyClient
 import app.sniff.seeker.check.TokenChecker
 import app.sniff.seeker.check.TokenReport
+import app.sniff.seeker.check.Verdict
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,10 +23,14 @@ data class CheckUiState(
     val problem: CheckProblem? = null,
     /** Set when a check finished. The result screen shows while this is not null. */
     val report: TokenReport? = null,
+    /** Tokens with stronger basics, loaded after a Careful or Danger verdict. */
+    val alternatives: List<Alternative> = emptyList(),
 )
 
 class CheckViewModel : ViewModel() {
-    private val checker = TokenChecker(HttpProxyClient())
+    private val client = HttpProxyClient()
+    private val checker = TokenChecker(client)
+    private val alternatives = AlternativesFinder(client)
 
     private val _state = MutableStateFlow(CheckUiState())
     val state: StateFlow<CheckUiState> = _state.asStateFlow()
@@ -39,7 +46,7 @@ class CheckViewModel : ViewModel() {
     fun check() {
         if (_state.value.loading) return
         val input = _state.value.input
-        _state.update { it.copy(loading = true, problem = null) }
+        _state.update { it.copy(loading = true, problem = null, alternatives = emptyList()) }
         job = viewModelScope.launch {
             val outcome = checker.check(input)
             _state.update {
@@ -48,12 +55,29 @@ class CheckViewModel : ViewModel() {
                     is CheckOutcome.Failed -> it.copy(loading = false, problem = outcome.problem)
                 }
             }
+            if (outcome is CheckOutcome.Found) loadExtras(outcome.report)
         }
+    }
+
+    /** Slower, optional parts. The report is already on screen while these load. */
+    private suspend fun loadExtras(report: TokenReport) {
+        if (report.verdict != Verdict.SAFE) {
+            val found = alternatives.find(exclude = report.facts.address)
+            _state.update { if (it.report === report) it.copy(alternatives = found) else it }
+        }
+    }
+
+    /** Checks an address the user picked or shared, replacing whatever is on screen. */
+    fun checkAddress(address: String) {
+        job?.cancel()
+        _state.update { CheckUiState(input = address) }
+        check()
     }
 
     /** Leaves the result screen and gets ready for the next address. */
     fun closeReport() {
-        _state.update { it.copy(report = null, input = "", problem = null) }
+        job?.cancel()
+        _state.update { CheckUiState() }
     }
 
     private companion object {

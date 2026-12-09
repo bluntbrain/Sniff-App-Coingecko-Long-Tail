@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
                             BackHandler { checkViewModel.closeReport() }
                             ResultScreen(
                                 report = report,
+                                alternatives = check.alternatives,
+                                onPickAlternative = checkViewModel::checkAddress,
                                 onBack = { checkViewModel.closeReport() },
                                 onOpenAttribution = ::openCoinGecko,
                                 modifier = screen,

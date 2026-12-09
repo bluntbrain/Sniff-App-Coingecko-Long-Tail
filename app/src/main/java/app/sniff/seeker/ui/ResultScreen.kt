@@ -3,6 +3,7 @@ package app.sniff.seeker.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +28,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sniff.seeker.R
+import app.sniff.seeker.check.Alternative
+import app.sniff.seeker.check.Alternatives
 import app.sniff.seeker.check.Reason
 import app.sniff.seeker.check.ReasonTone
 import app.sniff.seeker.check.TokenFacts
@@ -77,6 +81,8 @@ fun ResultScreen(
     onBack: () -> Unit,
     onOpenAttribution: () -> Unit,
     modifier: Modifier = Modifier,
+    alternatives: List<Alternative> = emptyList(),
+    onPickAlternative: (String) -> Unit = {},
 ) {
     val colors = Biscuit.colors
     val look = lookFor(report, colors)
@@ -150,6 +156,10 @@ fun ResultScreen(
             }
 
             HoldersCard(facts)
+
+            if (alternatives.isNotEmpty() && report.verdict != Verdict.SAFE) {
+                AlternativesCard(alternatives, onPickAlternative)
+            }
 
             Text(
                 text = "Sniff checks a few basics from market data. It can't promise any token is safe.",
@@ -230,6 +240,54 @@ private fun HoldersCard(facts: TokenFacts) {
                 color = colors.muted,
             )
         }
+    }
+}
+
+@Composable
+private fun AlternativesCard(alternatives: List<Alternative>, onPick: (String) -> Unit) {
+    val colors = Biscuit.colors
+    StickerCard {
+        Text(
+            "Tokens with stronger basics",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.text,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Trending on Solana now, with bigger and older pools. Tap one to sniff it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.muted,
+        )
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            alternatives.take(Alternatives.MAX).forEach { alt ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sticker(fill = colors.surface2, outline = colors.outline, radius = 16.dp, drop = 3.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Check ${alt.name}") { onPick(alt.address) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(alt.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
+                        Text(
+                            "${VerdictRules.usd(alt.liquidityUsd)} in its biggest pool",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.muted,
+                        )
+                    }
+                    Text("Sniff it", style = MaterialTheme.typography.labelLarge, color = colors.text)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "These pass Sniff's pool checks only. They are not advice, and trending tokens can still fall.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.muted,
+        )
     }
 }
 

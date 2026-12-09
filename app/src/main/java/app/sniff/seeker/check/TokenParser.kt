@@ -115,6 +115,40 @@ object TokenParser {
         )
     }
 
+    /** One pool from a pool list such as trending pools. */
+    data class PoolItem(
+        val baseAddress: String,
+        /** The first half of a pool name like "BONK / SOL". */
+        val baseName: String?,
+        val liquidityUsd: Double?,
+        val volume24hUsd: Double?,
+        val createdAt: Instant?,
+        val priceChange24hPct: Double?,
+    )
+
+    /** Reads any list of pools. Pools without a Solana base token are skipped. */
+    fun parsePoolList(body: String): List<PoolItem> {
+        val data: JSONArray = try {
+            JSONObject(body).optJSONArray("data") ?: return emptyList()
+        } catch (e: JSONException) {
+            return emptyList()
+        }
+        return (0 until data.length()).mapNotNull { i ->
+            val pool = data.optJSONObject(i) ?: return@mapNotNull null
+            val base = baseTokenId(pool)?.takeIf { it.startsWith("solana_") }?.removePrefix("solana_")
+                ?: return@mapNotNull null
+            val attrs = pool.optJSONObject("attributes") ?: return@mapNotNull null
+            PoolItem(
+                baseAddress = base,
+                baseName = text(attrs, "name")?.substringBefore(" / ")?.trim()?.takeIf { it.isNotEmpty() },
+                liquidityUsd = money(attrs, "reserve_in_usd"),
+                volume24hUsd = attrs.optJSONObject("volume_usd")?.let { money(it, "h24") },
+                createdAt = instant(attrs, "pool_created_at"),
+                priceChange24hPct = attrs.optJSONObject("price_change_percentage")?.let { number(it, "h24") },
+            )
+        }
+    }
+
     private fun baseTokenId(pool: JSONObject): String? =
         pool.optJSONObject("relationships")
             ?.optJSONObject("base_token")
