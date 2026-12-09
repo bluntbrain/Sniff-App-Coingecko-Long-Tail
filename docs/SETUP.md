@@ -47,23 +47,38 @@ When the CoinGecko calls are added, the app will need a CoinGecko API key. Keep 
 - Put it in `local.properties` at the repository root, for example `COINGECKO_API_KEY=your-key`, or set it as an environment variable with the same name.
 - `local.properties`, `.env` files, keystores and signing keys are all listed in `.gitignore`. Please keep them there.
 
-## Things still set to template defaults
+## Wallet connect and sign in
 
-- The wallet identity in `app/src/main/java/app/sniff/seeker/MainViewModel.kt` still points at `https://yourdapp.com` with `favicon.ico`. Replace it with Sniff's real site and icon before any public build.
-- The launcher icon is the puppy on Biscuit cream, as an adaptive icon. There is no monochrome (themed) layer yet.
+The first screen is the Sniff connect screen, in the Biscuit design, light or dark to match the phone.
+
+- **Identity.** Wallets see the app as "Sniff", `https://sniff.bluntbrain.com`, icon `images/app-icon.png`. It is set in `app/src/main/java/app/sniff/seeker/wallet/SniffIdentity.kt`.
+- **Connect.** Opens the wallet with Mobile Wallet Adapter (through Seeker Connect) and shows the short address.
+- **Sign in.** Asks the wallet to sign a short text message with a random nonce and the time. It holds no secrets and moves no funds. The signature is only shown on screen for now. Nothing checks it on a server yet.
+- **Relaunch.** The wallet's auth token is saved in app-private storage, so the connection comes back when the app reopens.
+- **Disconnect.** Clears the saved token.
+- **Problems.** No wallet app, a declined request and a failed connection each get a plain message on screen.
+
+The chain is set to `solana:devnet`. Connecting and signing a message do not depend on it. Switch it to mainnet when Buy via wallet is added.
+
+## Things still to do
+
+- There is no Digital Asset Links file on sniff.bluntbrain.com, so wallets show the identity as unverified.
+- The launcher icon has no monochrome (themed) layer yet.
 - There is no release signing config. Debug builds are signed with the default debug key.
 
 ## Build status
 
-Verified. `./gradlew assembleDebug` builds cleanly from a fresh clone, and the unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 19 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
-| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 12 MB, not committed) |
+| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 12.6 MB, not committed) |
 | Application id | `app.sniff.seeker` |
 | App name and icon | Sniff, with the puppy launcher icon |
 | Built with | JDK 21, Gradle 9.7.1, Android Gradle Plugin 9.3.2, SDK Platform 37, Build-Tools 36.0.0 |
 
-The build was run on Linux with the Android command-line tools. It has not been installed on a device or an emulator yet, so the wallet connect flow is untested. That first run on a Seeker or an emulator is still to do.
+What the tests cover: the sign-in message text, the friendly error messages, and the connect, sign in, decline, no wallet, disconnect and relaunch flow, run against a fake wallet.
+
+What is not verified: the app has not been installed on a device or an emulator. Nobody has seen the connect screen drawn on a phone, and connect and sign in have not been tried with a real wallet app. That first run on a Seeker or an emulator is still to do.
 
 The first build needs internet access to `dl.google.com`, `services.gradle.org` and Maven Central.

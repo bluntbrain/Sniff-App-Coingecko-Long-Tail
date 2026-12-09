@@ -88,7 +88,7 @@ Headlines are set in Fredoka and body text in Nunito, both under the Open Font L
 
 ## Run the app
 
-The Android project is the Solana Mobile Kotlin template, renamed to Sniff. Today it shows the template's wallet connect screen, not the Sniff screens.
+The Android project started from the Solana Mobile Kotlin template. Today it has one screen: connect a wallet, sign a short sign-in message, disconnect. It uses the Biscuit design and follows the phone's light or dark mode. The verdict screens are not built yet.
 
 ```bash
 ./gradlew assembleDebug
@@ -96,7 +96,7 @@ The Android project is the Solana Mobile Kotlin template, renamed to Sniff. Toda
 
 What to install, how to run it on a Seeker or an emulator, and where keys go: see [docs/SETUP.md](docs/SETUP.md).
 
-**Build verified.** `./gradlew assembleDebug` builds a debug APK (about 12 MB) with the Sniff name and puppy icon. It has not been run on a device yet.
+**Build verified.** `./gradlew assembleDebug` builds a debug APK (about 12.6 MB) and the 19 unit tests pass. The wallet flow is tested against a fake wallet only. It has not been run on a device or with a real wallet app yet.
 
 ## Repo layout
 
