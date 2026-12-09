@@ -36,23 +36,34 @@ The first build downloads Gradle, the Android Gradle Plugin and the libraries, s
 
 ## What you should see
 
-The template's starter screen, renamed to Sniff: a Seeker Connect button. Connect a wallet, and you can sign a test message or disconnect. None of the Sniff screens in `design/` are built yet.
+The Sniff home screen: a box for a token address with Check, Paste and Scan QR code buttons, and a wallet button at the top right.
 
 ## Keys and secrets
 
 The app holds no key and needs none to build or run.
 
-Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code in `proxy/`). The CoinGecko key lives only in the proxy's environment variables on Netlify. Never put it in the app, in `local.properties` that gets committed, or anywhere in git.
+Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code in `proxy/`). The CoinGecko and OpenRouter keys live only in the proxy's environment variables on Netlify. Never put it in the app, in `local.properties` that gets committed, or anywhere in git.
 
 `local.properties`, `.env` files, keystores and signing keys are all listed in `.gitignore`. Please keep them there.
 
 ## Checking a token
 
-- **Home.** Paste a Solana token address and tap Check.
-- **Data.** The app makes three calls to the proxy for that address: token info, token totals and its pools. It never calls CoinGecko directly.
+- **Home.** Paste a Solana token address and tap Check. Pasting a link keeps only the address inside it.
+- **Share.** From another app, share text or a link and pick Sniff ("Sniff this token"). `AddressFinder.kt` finds the first 32-byte Solana address in the text.
+- **Scan.** Scan QR code opens the back camera. Frames are decoded on the phone with ZXing. The camera permission is asked for on that screen only.
+- **Data.** The app makes four calls to the proxy for the address: token info, token totals, its pools and its top holders. It never calls CoinGecko directly.
 - **Verdict.** `app/src/main/java/app/sniff/seeker/check/VerdictRules.kt` turns the numbers into Looks normal, Careful or Looks dangerous with two to four reasons. The thresholds are constants at the top of that file.
 - **Missing data.** A missing number becomes a "Not enough data" reason, never a pass.
-- **Errors.** A bad address, an unknown token, no internet and rate limits each get a plain message on the home screen.
+- **Dip check.** `DipCheck.kt` describes the last hour and day of the token's biggest pool. It does not affect the verdict.
+- **Alternatives.** After a Careful or Looks dangerous verdict the app fetches trending Solana pools and shows up to three whose pool passes the rules (`Alternatives.kt`).
+- **Sentence.** After the verdict, the app posts the verdict word and the reason texts to `/api/explain` and shows the sentence that comes back, labelled as AI-written. `Explainer.kt` drops it if the call fails or the sentence argues with the verdict.
+- **Errors.** A bad address, an unknown token, shared text with no address, no internet and rate limits each get a plain message on the home screen.
+
+## End-to-end run on an emulator
+
+`.github/workflows/e2e-emulator.yml` runs only when someone presses Run workflow. It builds the app and Solana Mobile's mock wallet, starts an emulator, and `e2e/drive.py` taps through connect, sign in and two token checks against the live proxy, saving screenshots, a screen recording and the log as the `sniff-e2e` artifact.
+
+It has not passed yet. This section will say what a passing run showed once there is one.
 
 ## Wallet connect and sign in
 
@@ -75,17 +86,17 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 65 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 101 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
-| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 12.7 MB, not committed) |
+| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 18 MB, not committed) |
 | Application id | `app.sniff.seeker` |
 | App name and icon | Sniff, with the puppy launcher icon |
 | Built with | JDK 21, Gradle 9.7.1, Android Gradle Plugin 9.3.2, SDK Platform 37, Build-Tools 36.0.0 |
 
-What the tests cover: the verdict rules, the JSON parsing, the real HTTP client and checker against a fake proxy on localhost (bad address, not found, rate limit, server error, offline), the sign-in message, and the wallet flow against a fake wallet.
+What the tests cover: the verdict rules, the JSON parsing (including real responses saved from the live proxy), holders, the dip check, alternatives, finding an address in shared text, decoding a drawn QR code, the explanation sentence, the real HTTP client and checker against a fake proxy on localhost (bad address, not found, rate limit, server error, offline), the sign-in message, and the wallet flow against a fake wallet.
 
-What is not verified: the app has not been installed on a device or an emulator. The parser is tested against the shape of real responses fetched by hand from the live proxy, but the app itself has not called the live proxy yet. Connect and sign in have not been tried with a real wallet app. The screens were rendered to images on a computer and checked, but not seen on a phone.
+What is not verified: nothing has run on a real phone. The share sheet, the camera scan and its permission screens, and connect and sign in with a real wallet app are untested on a device. The app's check code was run on a computer against the live proxy, not from a phone. The newer cards and the scan screen have not been looked at as rendered screens.
 
 The first build needs internet access to `dl.google.com`, `services.gradle.org` and Maven Central.
