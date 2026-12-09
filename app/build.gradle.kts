@@ -50,6 +50,8 @@ dependencies {
     implementation(libs.multimult)
     implementation(libs.seeker.connect)
     testImplementation(libs.junit)
+    // Android ships org.json on the phone. Plain JVM unit tests need the real library.
+    testImplementation(libs.org.json)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
