@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · Share sheet</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="biscuit.css">
+<style>
+.feed { padding: 0 var(--s-4); }
+.feedbar { height: 48px; display: flex; align-items: center; justify-content: space-between; font: var(--t-sub); }
+.feedbar .me { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); margin-right: 56px; }
+.post { display: flex; gap: var(--s-3); padding: var(--s-4) 0; border-top: 1.5px solid var(--hair); }
+.post .pb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.post .who span { color: var(--muted); }
+.linkcard { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1.5px solid var(--hair); border-radius: var(--r-md); }
+.linkcard div { display: flex; flex-direction: column; font: var(--t-small); }
+.linkcard div span { color: var(--muted); }
+.pa { display: flex; justify-content: space-between; color: var(--muted); font: var(--t-small); }
+.pa span { display: flex; gap: 5px; align-items: center; }
+.pa .hot { color: var(--on-primary); background: var(--primary); border-radius: 50%; width: 30px; height: 30px; justify-content: center; margin: -7px 0; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: var(--border-w) solid var(--outline); border-radius: 28px 28px 0 0; padding: 10px var(--s-4) 34px; display: flex; flex-direction: column; gap: var(--s-4); }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .5; align-self: center; }
+.preview { display: flex; gap: var(--s-3); align-items: center; }
+.preview div { flex: 1; min-width: 0; display: flex; flex-direction: column; font: var(--t-small); }
+.preview div b { font-weight: 800; }
+.preview div span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview .round { width: 32px; height: 32px; box-shadow: none; }
+.tip { align-self: flex-start; display: inline-flex; gap: 8px; align-items: center; padding: 9px 14px; border-radius: 16px 16px 16px 4px; background: var(--primary); color: var(--on-primary); border: var(--border-w) solid var(--outline); box-shadow: var(--drop-sm); font: 800 13px/1 var(--font-body); margin-bottom: -4px; }
+.apps { display: flex; justify-content: space-between; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 7px; font: 700 12px/1 var(--font-body); color: var(--muted); width: 66px; }
+.app .tile, .app img { width: 60px; height: 60px; border-radius: 22%; display: grid; place-items: center; color: #fff; }
+.app .tile.more { background: var(--surface-2); color: var(--text); }
+.app.pick { color: var(--text); font-weight: 800; }
+.app.pick img { border: var(--border-w) solid var(--outline); box-shadow: 0 0 0 3px var(--primary); object-fit: cover; }
+.menu { background: var(--surface); border: var(--border-w) solid var(--outline); border-radius: var(--r-md); }
+.menu > div { display: flex; justify-content: space-between; align-items: center; padding: 14px var(--s-4); font-weight: 800; }
+.menu > div + div { border-top: 1.5px dashed var(--hair); }
+.menu .ic { color: var(--muted); }
+</style>
+</head>
+<body>
+<!-- Design mock only. All tokens, numbers and posts are invented sample data.
+     Add ?theme=light or ?theme=dark to the address to switch mode. -->
+<main class="screen">
+<div class="statusbar"><span>9:41</span><i class="batt"></i></div>
+<div class="feed">
+  <div class="feedbar"><span class="me"></span><b>Home</b><span class="tag">Sample data</span></div>
+  <article class="post">
+    <span class="avatar" style="--a:#7fd6ff">D</span>
+    <div class="pb">
+      <div class="who"><b>degen dave</b> <span>@moonhunter · 2m</span></div>
+      <p>$MOONPUP just launched. Dev is based, chart is vertical. This is going to 100x. Don't say I didn't tell you.</p>
+      <p class="mono muted">CA: 7xKpR4…w2n9fQa</p>
+      <div class="linkcard"><span class="avatar sm" style="--a:#ff9a6b">M</span><div><b>MOONPUP / SOL</b><span>New pair · 6 hours old</span></div></div>
+      <div class="pa"><span><i class="ic ic-chat sm"></i>48</span><span><i class="ic ic-repeat sm"></i>212</span><span><i class="ic ic-heart sm"></i>1.9K</span><span><i class="ic ic-bookmark sm"></i></span><span class="hot"><i class="ic ic-share sm"></i></span></div>
+    </div>
+  </article>
+  <article class="post">
+    <span class="avatar" style="--a:#c9a2ff">K</span>
+    <div class="pb"><div class="who"><b>kira</b> <span>@kira_onchain · 9m</span></div><p>gm. remember to check before you ape.</p></div>
+  </article>
+</div>
+<div class="scrim"></div>
+<section class="sheet">
+  <div class="grab"></div>
+  <div class="preview"><span class="avatar" style="--a:#7fd6ff">D</span><div><b>Post by @moonhunter</b><span>$MOONPUP just launched. Dev is based…</span></div><button class="round" aria-label="Close"><i class="ic ic-x sm"></i></button></div>
+  <div class="tip"><i class="ic ic-paw sm"></i>Tap Sniff to check it before you buy</div>
+  <div class="apps">
+    <div class="app pick"><img src="assets/mascot/app-icon.png" alt="Sniff app icon"><span>Sniff</span></div>
+    <div class="app"><div class="tile" style="background:#2e9e6a"><i class="ic ic-chat lg"></i></div><span>Messages</span></div>
+    <div class="app"><div class="tile" style="background:#4d8fd9"><i class="ic ic-share lg"></i></div><span>Mail</span></div>
+    <div class="app"><div class="tile" style="background:#d99512"><i class="ic ic-paste lg"></i></div><span>Notes</span></div>
+    <div class="app"><div class="tile more"><i class="ic ic-dots lg"></i></div><span>More</span></div>
+  </div>
+  <div class="menu"><div><span>Copy link</span><i class="ic ic-copy"></i></div><div><span>Bookmark</span><i class="ic ic-bookmark"></i></div></div>
+</section>
+</main>
+</body>
+</html>

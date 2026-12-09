@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · Home</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="biscuit.css">
+</head>
+<body>
+<!-- Design mock only. All tokens, numbers and posts are invented sample data.
+     Add ?theme=light or ?theme=dark to the address to switch mode. -->
+<main class="screen">
+<div class="statusbar"><span>9:41</span><i class="batt"></i></div>
+<header class="top"><img class="face" src="assets/mascot/sniff-head.png" alt="Sniff"><div class="hello"><b>Hi, I'm Sniff</b><span>What are we checking today?</span></div><span class="tag">Sample data</span></header>
+<div class="body">
+<div class="field"><i class="ic ic-paste"></i><span class="ph">Paste a token address or link</span><button class="btn pri">Sniff</button></div>
+<div class="strip"><i class="ic ic-share"></i><span>Faster: tap <b>Share</b> on any post and pick <b>Sniff</b>.</span></div>
+<section class="sticker" style="display:flex;align-items:center;gap:var(--s-3);padding:8px var(--s-4) 8px 8px;background:var(--safe-soft)">
+  <img src="assets/mascot/sniff-happy.png" alt="Sniff wagging his tail" style="width:62px">
+  <div><div class="kick">This week</div><div style="font:var(--t-sub);margin-top:5px">12 sniffs, 4 bad ones dodged</div><div class="small muted">Good nose. Keep checking.</div></div>
+</section>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Recent sniffs</h2><span class="small" style="color:var(--primary);font-weight:800">See all</span></div>
+<section class="sticker rows">
+  <a class="item v-danger" href="05-verdict-danger.html"><span class="dot"></span><span class="avatar " style="--a:#ff9a6b">M</span><div class="grow"><div class="l1">Moonpup<span>$MOONPUP</span></div><div class="l2"><b>Looks dangerous</b> · 6 hours old</div></div><span class="when">2m</span></a>
+  <a class="item v-careful" href="04-verdict-careful.html"><span class="dot"></span><span class="avatar " style="--a:#9be36b">G</span><div class="grow"><div class="l1">Gigafrog<span>$GFROG</span></div><div class="l2"><b>Careful</b> · big wallets</div></div><span class="when">1h</span></a>
+  <a class="item v-safe" href="03-verdict-safe.html"><span class="dot"></span><span class="avatar " style="--a:#f2c078">B</span><div class="grow"><div class="l1">Biscuit<span>$BISK</span></div><div class="l2"><b>Looks normal</b> · all clear</div></div><span class="when">3h</span></a>
+  <a class="item v-danger" href="05-verdict-danger.html"><span class="dot"></span><span class="avatar " style="--a:#ff8fa8">R</span><div class="grow"><div class="l1">Rugzilla<span>$RUGZ</span></div><div class="l2"><b>Looks dangerous</b> · can't sell</div></div><span class="when">Tue</span></a>
+  <a class="item v-safe" href="03-verdict-safe.html"><span class="dot"></span><span class="avatar " style="--a:#6be3b4">L</span><div class="grow"><div class="l1">Lilypad<span>$LILY</span></div><div class="l2"><b>Looks normal</b> · all clear</div></div><span class="when">Tue</span></a>
+  <a class="item v-careful" href="04-verdict-careful.html"><span class="dot"></span><span class="avatar " style="--a:#ffd36b">C</span><div class="grow"><div class="l1">Catnap<span>$NAP</span></div><div class="l2"><b>Careful</b> · already pumped</div></div><span class="when">Mon</span></a>
+</section>
+</div>
+<nav class="tabs"><a class="tab on" href="07-home.html"><i class="ic ic-home"></i>Home</a><a class="tab" href="08-watchlist.html"><i class="ic ic-eye"></i>Watchlist</a></nav>
+</main>
+</body>
+</html>

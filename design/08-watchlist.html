@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · Watchlist</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="biscuit.css">
+</head>
+<body>
+<!-- Design mock only. All tokens, numbers and posts are invented sample data.
+     Add ?theme=light or ?theme=dark to the address to switch mode. -->
+<main class="screen">
+<div class="statusbar"><span>9:41</span><i class="batt"></i></div>
+<header class="top"><img class="face" src="assets/mascot/sniff-head.png" alt="Sniff"><div class="hello"><b>Watchlist</b><span>I'll bark if something changes.</span></div><span class="tag">Sample data</span></header>
+<div class="body">
+<div class="strip v-danger"><i class="ic ic-bell"></i><span><b>Moonpup fell 62%</b> since you started watching. Good thing you waited.</span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Watching 4 tokens</h2><span class="small muted">Since watched</span></div>
+<section class="sticker rows">
+  <div class="item v-danger"><span class="avatar " style="--a:#ff9a6b">M</span><div class="grow"><div class="l1">Moonpup<span class="chip xs">Danger</span></div><div class="l2"><i class="ic ic-bell sm"></i>Alert sent 2h ago</div></div><span class="when" style="color:var(--danger-text);font-weight:800">-62%</span><span class="toggle on" role="switch" aria-checked="true"></span></div>
+  <div class="item v-careful"><span class="avatar " style="--a:#9be36b">G</span><div class="grow"><div class="l1">Gigafrog<span class="chip xs">Careful</span></div><div class="l2"><i class="ic ic-bell sm"></i>Big wallets, liquidity</div></div><span class="when" style="color:var(--safe-text);font-weight:800">+11%</span><span class="toggle on" role="switch" aria-checked="true"></span></div>
+  <div class="item v-safe"><span class="avatar " style="--a:#f2c078">B</span><div class="grow"><div class="l1">Biscuit<span class="chip xs">Normal</span></div><div class="l2"><i class="ic ic-bell sm"></i>Dips over 20%</div></div><span class="when" style="color:var(--safe-text);font-weight:800">+3%</span><span class="toggle on" role="switch" aria-checked="true"></span></div>
+  <div class="item v-careful"><span class="avatar " style="--a:#ffd36b">C</span><div class="grow"><div class="l1">Catnap<span class="chip xs">Careful</span></div><div class="l2"><i class="ic ic-belloff sm"></i>Alerts paused</div></div><span class="when" style="color:var(--muted);font-weight:800">0%</span><span class="toggle" role="switch" aria-checked="false"></span></div>
+</section>
+<h2>What I watch for</h2>
+<section class="sticker rows">
+  <div class="r v-danger"><span class="b"><i class="ic ic-drop"></i></span><div class="grow"><div class="f">Liquidity pulled</div><div class="p">The pool shrinks fast.</div></div></div>
+  <div class="r v-careful"><span class="b"><i class="ic ic-users"></i></span><div class="grow"><div class="f">Big wallets selling</div><div class="p">Top holders start to dump.</div></div></div>
+  <div class="r v-safe"><span class="b"><i class="ic ic-shield"></i></span><div class="grow"><div class="f">Verdict changes</div><div class="p">Red turns yellow, or yellow turns green.</div></div></div>
+</section>
+</div>
+<nav class="tabs"><a class="tab" href="07-home.html"><i class="ic ic-home"></i>Home</a><a class="tab on" href="08-watchlist.html"><i class="ic ic-eye"></i>Watchlist</a></nav>
+</main>
+</body>
+</html>

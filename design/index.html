@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · All screens</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="biscuit.css">
+<style>
+body { display: block; padding: 40px; }
+h1 { font: var(--t-display); }
+.lead { color: var(--muted); margin: 8px 0 20px; max-width: 640px; }
+.switch { display: flex; gap: 8px; margin-bottom: 32px; }
+.board { display: flex; flex-wrap: wrap; gap: 40px 32px; }
+figure { display: flex; flex-direction: column; gap: 12px; }
+figcaption { font: var(--t-sub); display: flex; justify-content: space-between; }
+figcaption a { font: var(--t-small); color: var(--primary); font-weight: 800; }
+iframe { width: 390px; height: 844px; border: var(--border-w) solid var(--outline); border-radius: 40px; box-shadow: 0 6px 0 var(--outline); background: var(--bg); }
+</style>
+</head>
+<body>
+<h1>Sniff screens</h1>
+<p class="lead">Biscuit design system, 390 x 844. All tokens and numbers are invented sample data. Long screens scroll inside their frame.</p>
+<div class="switch"><a class="btn pri" href="?theme=light">Light mode</a><a class="btn" href="?theme=dark">Dark mode</a></div>
+<div class="board">
+  <figure><figcaption>1. Share sheet<a href="01-share-sheet.html">Open</a></figcaption><iframe src="01-share-sheet.html" title="Share sheet"></iframe></figure>
+  <figure><figcaption>2. Loading<a href="02-loading.html">Open</a></figcaption><iframe src="02-loading.html" title="Loading"></iframe></figure>
+  <figure><figcaption>3. Verdict · Looks normal<a href="03-verdict-safe.html">Open</a></figcaption><iframe src="03-verdict-safe.html" title="Verdict · Looks normal"></iframe></figure>
+  <figure><figcaption>4. Verdict · Careful<a href="04-verdict-careful.html">Open</a></figcaption><iframe src="04-verdict-careful.html" title="Verdict · Careful"></iframe></figure>
+  <figure><figcaption>5. Verdict · Looks dangerous<a href="05-verdict-danger.html">Open</a></figcaption><iframe src="05-verdict-danger.html" title="Verdict · Looks dangerous"></iframe></figure>
+  <figure><figcaption>6. Safer alternative<a href="06-safer-alternative.html">Open</a></figcaption><iframe src="06-safer-alternative.html" title="Safer alternative"></iframe></figure>
+  <figure><figcaption>7. Home<a href="07-home.html">Open</a></figcaption><iframe src="07-home.html" title="Home"></iframe></figure>
+  <figure><figcaption>8. Watchlist<a href="08-watchlist.html">Open</a></figcaption><iframe src="08-watchlist.html" title="Watchlist"></iframe></figure>
+  <figure><figcaption>9. Empty state<a href="09-empty.html">Open</a></figcaption><iframe src="09-empty.html" title="Empty state"></iframe></figure>
+</div>
+</body>
+</html>
