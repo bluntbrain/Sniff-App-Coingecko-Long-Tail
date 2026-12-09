@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ fun ConnectScreen(
     onFindWallet: () -> Unit,
     onDismissProblem: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = Biscuit.colors
     // If we already know there is no wallet app, say so before the user taps Connect.
@@ -66,7 +68,13 @@ fun ConnectScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Sniff", style = MaterialTheme.typography.headlineSmall, color = colors.text)
+            if (onBack != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    PillButton("Back", onClick = onBack)
+                }
+            } else {
+                Text("Sniff", style = MaterialTheme.typography.headlineSmall, color = colors.text)
+            }
 
             Image(
                 painter = painterResource(puppyFor(state, problem)),
@@ -120,7 +128,7 @@ private fun Headline(state: WalletUiState) {
         state.busy == WalletBusy.DISCONNECTING -> "Disconnecting…" to "One moment."
         state.signedIn -> "You're signed in" to "Your wallet signed the message. Sniff knows it's really you."
         state.isConnected -> "Wallet connected" to "One more step: sign a short message to prove the wallet is yours."
-        else -> "Before you ape, sniff it." to "Connect your wallet to get started. Sniff only sees your public address."
+        else -> "Connect your wallet" to "It's optional. You can check tokens without it. Sniff only sees your public address."
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -178,8 +186,6 @@ private fun ProblemCard(
 private fun DisconnectedCard(state: WalletUiState, onConnect: () -> Unit) {
     val colors = Biscuit.colors
     StickerCard {
-        Text("Connect your wallet", style = MaterialTheme.typography.titleLarge, color = colors.text)
-        Spacer(Modifier.height(6.dp))
         Text(
             "Your wallet app will open and ask if Sniff can connect. Connecting is free and moves no funds.",
             style = MaterialTheme.typography.bodyMedium,

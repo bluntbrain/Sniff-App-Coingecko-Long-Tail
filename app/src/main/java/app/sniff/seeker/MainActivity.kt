@@ -1,20 +1,29 @@
 package app.sniff.seeker
 
 import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sniff.seeker.ui.ConnectScreen
+import app.sniff.seeker.ui.HomeScreen
+import app.sniff.seeker.ui.ResultScreen
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 
@@ -25,40 +34,82 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             SniffTheme {
-                val viewModel: MainViewModel = viewModel()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                val walletViewModel: MainViewModel = viewModel()
+                val checkViewModel: CheckViewModel = viewModel()
+                val wallet by walletViewModel.uiState.collectAsStateWithLifecycle()
+                val check by checkViewModel.state.collectAsStateWithLifecycle()
+                var showWallet by rememberSaveable { mutableStateOf(false) }
+                val report = check.report
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Biscuit.colors.bg,
                 ) { innerPadding ->
-                    ConnectScreen(
-                        state = state,
-                        onConnect = { viewModel.connect(this) },
-                        onSignIn = { viewModel.signIn(this) },
-                        onDisconnect = { viewModel.disconnect() },
-                        onFindWallet = ::openWalletSearch,
-                        onDismissProblem = { viewModel.dismissProblem() },
-                        modifier = Modifier.padding(innerPadding),
-                    )
+                    val screen = Modifier
+                        .padding(innerPadding)
+                        .imePadding()
+                    when {
+                        showWallet -> {
+                            BackHandler { showWallet = false }
+                            ConnectScreen(
+                                state = wallet,
+                                onConnect = { walletViewModel.connect(this) },
+                                onSignIn = { walletViewModel.signIn(this) },
+                                onDisconnect = { walletViewModel.disconnect() },
+                                onFindWallet = ::openWalletSearch,
+                                onDismissProblem = { walletViewModel.dismissProblem() },
+                                modifier = screen,
+                                onBack = { showWallet = false },
+                            )
+                        }
+
+                        report != null -> {
+                            BackHandler { checkViewModel.closeReport() }
+                            ResultScreen(
+                                report = report,
+                                onBack = { checkViewModel.closeReport() },
+                                onOpenAttribution = ::openCoinGecko,
+                                modifier = screen,
+                            )
+                        }
+
+                        else -> HomeScreen(
+                            state = check,
+                            walletAddress = wallet.address,
+                            onInputChange = checkViewModel::onInputChange,
+                            onPaste = { clipboardText()?.let(checkViewModel::onInputChange) },
+                            onCheck = checkViewModel::check,
+                            onOpenWallet = { showWallet = true },
+                            onOpenAttribution = ::openCoinGecko,
+                            modifier = screen,
+                        )
+                    }
                 }
             }
         }
     }
 
+    private fun clipboardText(): String? {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+        val clip = clipboard.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        return clip.getItemAt(0).coerceToText(this)?.toString()
+    }
+
+    private fun openCoinGecko() = open("https://www.coingecko.com/en/api")
+
     /** Opens a store search for Solana wallet apps. Falls back to the web if there is no store app. */
     private fun openWalletSearch() {
         val query = Uri.encode("solana wallet")
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$query&c=apps")))
-        } catch (e: ActivityNotFoundException) {
-            try {
-                startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/search?q=$query&c=apps")),
-                )
-            } catch (e: ActivityNotFoundException) {
-                // No store and no browser. The card on screen already says what to install.
-            }
+        if (!open("market://search?q=$query&c=apps")) {
+            open("https://play.google.com/store/search?q=$query&c=apps")
         }
+    }
+
+    private fun open(url: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 }
