@@ -106,14 +106,60 @@ class AlternativesTest {
     }
 
     @Test
-    fun `the finder asks only the trending route and swallows failures`() = runBlocking {
-        val asked = mutableListOf<String>()
+    fun `the finder uses the megafilter first, with the rules' own minimums`() = runBlocking {
+        val asked = mutableListOf<Pair<String, Map<String, String>>>()
         val ok = AlternativesFinder(
-            ProxyClient { path, _ -> asked += path; ProxyResponse(200, body(pool(b, "BIG"))) },
+            ProxyClient { path, query -> asked += path to query; ProxyResponse(200, body(pool(b, "BIG"))) },
             now = { now },
         )
         assertEquals(listOf("BIG"), ok.find(a).map { it.name })
-        assertEquals(listOf("/api/onchain/networks/solana/trending_pools"), asked)
+        val (path, query) = asked.single()
+        assertEquals("/api/onchain/pools/megafilter", path)
+        assertEquals("50000", query["reserve_in_usd_min"])
+        assertEquals("1000", query["h24_volume_usd_min"])
+        assertEquals("720", query["pool_created_hour_min"])
+        assertEquals("-50", query["price_change_percentage_min"])
+        assertEquals("50", query["top_10_holders_percentage_max"])
+        // The proxy pins the network to Solana, and the app never sends a key.
+        assertFalse(query.keys.any { it.contains("key") || it == "networks" })
+    }
+
+    @Test
+    fun `megafilter results still have to pass the rules`() = runBlocking {
+        val finder = AlternativesFinder(
+            ProxyClient { path, _ ->
+                if (path.endsWith("megafilter")) ProxyResponse(200, body(pool(c, "THIN", reserve = "900"), pool(b, "BIG")))
+                else error("trending not expected")
+            },
+            now = { now },
+        )
+        assertEquals(listOf("BIG"), finder.find(a).map { it.name })
+    }
+
+    @Test
+    fun `falls back to trending when the megafilter fails or has nothing`() = runBlocking {
+        for (megafilter in listOf(
+            ProxyResponse(404, "{\"error\":\"not_found\"}"),
+            ProxyResponse(200, "{\"data\":[]}"),
+            ProxyResponse(200, body(pool(c, "THIN", reserve = "900"))),
+            null,
+        )) {
+            val asked = mutableListOf<String>()
+            val finder = AlternativesFinder(
+                ProxyClient { path, _ ->
+                    asked += path
+                    if (path.endsWith("megafilter")) megafilter ?: throw IOException("down")
+                    else ProxyResponse(200, body(pool(d, "TREND")))
+                },
+                now = { now },
+            )
+            assertEquals(listOf("TREND"), finder.find(a).map { it.name })
+            assertEquals(listOf("/api/onchain/pools/megafilter", "/api/onchain/networks/solana/trending_pools"), asked)
+        }
+    }
+
+    @Test
+    fun `every failure gives an empty list`() = runBlocking {
 
         val limited = AlternativesFinder(ProxyClient { _, _ -> ProxyResponse(429, "{}") }, now = { now })
         assertTrue(limited.find(a).isEmpty())

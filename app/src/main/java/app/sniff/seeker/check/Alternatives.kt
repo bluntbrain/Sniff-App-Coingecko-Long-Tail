@@ -24,7 +24,24 @@ data class Alternative(
  */
 object Alternatives {
     const val MAX = 3
-    const val PATH = "/api/onchain/networks/solana/trending_pools"
+    const val TRENDING_PATH = "/api/onchain/networks/solana/trending_pools"
+    const val MEGAFILTER_PATH = "/api/onchain/pools/megafilter"
+
+    /**
+     * Asks CoinGecko's megafilter for Solana pools that already meet the rules' minimums:
+     * pool money, age, trading, no big fall, top 10 wallets under the Careful line, listed
+     * on CoinGecko. [pick] still runs the rules on whatever comes back.
+     */
+    val MEGAFILTER_QUERY: Map<String, String> = mapOf(
+        "reserve_in_usd_min" to VerdictRules.LIQUIDITY_CAREFUL_USD.toLong().toString(),
+        "h24_volume_usd_min" to VerdictRules.VOLUME_CAREFUL_USD.toLong().toString(),
+        "pool_created_hour_min" to VerdictRules.AGE_CAREFUL.toHours().toString(),
+        "price_change_percentage_min" to VerdictRules.DROP_CAREFUL_PCT.toLong().toString(),
+        "price_change_percentage_duration" to "24h",
+        "top_10_holders_percentage_max" to VerdictRules.TOP10_CAREFUL_PCT.toLong().toString(),
+        "checks" to "on_coingecko,no_honeypot",
+        "sort" to "h24_volume_usd_desc",
+    )
 
     fun pick(body: String, exclude: String, now: Instant): List<Alternative> =
         TokenParser.parsePoolList(body)
@@ -59,18 +76,24 @@ object Alternatives {
     }
 }
 
-/** Fetches the trending list through the proxy. Any failure gives an empty list. */
+/**
+ * Finds alternatives through the proxy: the megafilter first, then trending pools if
+ * that fails or has nothing usable. Any failure gives an empty list.
+ */
 class AlternativesFinder(
     private val client: ProxyClient,
     private val now: () -> Instant = Instant::now,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun find(exclude: String): List<Alternative> = withContext(io) {
-        try {
-            val response = client.get(Alternatives.PATH, emptyMap())
-            if (response.status == 200) Alternatives.pick(response.body, exclude, now()) else emptyList()
-        } catch (e: IOException) {
-            emptyList()
-        }
+        fetch(Alternatives.MEGAFILTER_PATH, Alternatives.MEGAFILTER_QUERY, exclude)
+            .ifEmpty { fetch(Alternatives.TRENDING_PATH, emptyMap(), exclude) }
+    }
+
+    private fun fetch(path: String, query: Map<String, String>, exclude: String): List<Alternative> = try {
+        val response = client.get(path, query)
+        if (response.status == 200) Alternatives.pick(response.body, exclude, now()) else emptyList()
+    } catch (e: IOException) {
+        emptyList()
     }
 }
