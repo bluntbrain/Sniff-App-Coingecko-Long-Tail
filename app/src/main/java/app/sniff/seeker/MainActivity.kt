@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -24,12 +25,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sniff.seeker.ui.ConnectScreen
 import app.sniff.seeker.ui.HomeScreen
 import app.sniff.seeker.ui.ResultScreen
+import app.sniff.seeker.ui.ScanScreen
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 
 class MainActivity : ComponentActivity() {
     private val checkViewModel: CheckViewModel by viewModels()
     private var showWallet by mutableStateOf(false)
+    private var showScan by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +69,19 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        showScan -> {
+                            BackHandler { showScan = false }
+                            ScanScreen(
+                                onFound = { address ->
+                                    showScan = false
+                                    checkViewModel.checkAddress(address)
+                                },
+                                onBack = { showScan = false },
+                                onOpenSettings = ::openAppSettings,
+                                modifier = screen,
+                            )
+                        }
+
                         report != null -> {
                             BackHandler { checkViewModel.closeReport() }
                             ResultScreen(
@@ -83,6 +99,7 @@ class MainActivity : ComponentActivity() {
                             walletAddress = wallet.address,
                             onInputChange = checkViewModel::onInputChange,
                             onPaste = { clipboardText()?.let(checkViewModel::onPaste) },
+                            onScan = { showScan = true },
                             onCheck = checkViewModel::check,
                             onOpenWallet = { showWallet = true },
                             onOpenAttribution = ::openCoinGecko,
@@ -103,6 +120,7 @@ class MainActivity : ComponentActivity() {
     private fun handleShare(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
         showWallet = false
+        showScan = false
         checkViewModel.checkShared(intent.getStringExtra(Intent.EXTRA_TEXT))
     }
 
@@ -111,6 +129,16 @@ class MainActivity : ComponentActivity() {
         val clip = clipboard.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         return clip.getItemAt(0).coerceToText(this)?.toString()
+    }
+
+    private fun openAppSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            )
+        } catch (e: ActivityNotFoundException) {
+            // No settings screen to open. The scan screen still offers pasting instead.
+        }
     }
 
     private fun openCoinGecko() = open("https://www.coingecko.com/en/api")

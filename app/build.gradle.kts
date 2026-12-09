@@ -39,6 +39,9 @@ android {
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -49,6 +52,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.multimult)
     implementation(libs.seeker.connect)
+    // Reads QR codes on the phone. No Google Play services needed.
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
     // Android ships org.json on the phone. Plain JVM unit tests need the real library.
     testImplementation(libs.org.json)
