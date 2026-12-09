@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sniff · Direction A · Biscuit</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+/* Direction A: Biscuit. Warm paper, sticker cards, one denim-blue accent. */
+.phone[data-theme="light"] {
+  --bg: #fbf3e4; --surface: #ffffff; --surface-2: #f4e8d3; --text: #2b1d14; --muted: #7b6758;
+  --primary: #2d5bd7; --on-primary: #ffffff;
+  --safe: #2e9e6a; --careful: #d99512; --danger: #d8432f;
+  --safe-soft: #dcf3e5; --careful-soft: #fbebc4; --danger-soft: #fbddd6;
+  --outline: #2b1d14; --hair: rgba(43, 29, 20, .12);
+}
+.phone[data-theme="dark"] {
+  --bg: #1d1611; --surface: #2a2019; --surface-2: #372b22; --text: #f8ecdb; --muted: #bba896;
+  --primary: #8db0ff; --on-primary: #14100c;
+  --safe: #5fcb95; --careful: #f2c04e; --danger: #f47b68;
+  --safe-soft: #1f3a2c; --careful-soft: #40341a; --danger-soft: #47241e;
+  --outline: #0d0a07; --hair: rgba(248, 236, 219, .12);
+}
+.phone { font: 600 15px/1.4 "Nunito", sans-serif; }
+.h { font-family: "Fredoka", sans-serif; }
+.top { display: flex; align-items: center; gap: 12px; padding: 4px 16px 0; }
+.round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--outline); box-shadow: 0 2px 0 var(--outline); }
+.top b { flex: 1; font: 600 17px/1 "Fredoka", sans-serif; }
+.tag { font: 800 10px/1 "Nunito", sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 6px 9px; border-radius: 99px; border: 1.5px dashed var(--muted); color: var(--muted); }
+.body { padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 18px; }
+.sticker { background: var(--surface); border: 2px solid var(--outline); border-radius: 24px; box-shadow: 0 4px 0 var(--outline); }
+.hero { background: var(--danger-soft); padding: 18px; position: relative; margin-top: 44px; }
+.hero img.pup { position: absolute; right: 6px; top: -62px; width: 138px; filter: drop-shadow(0 6px 0 rgba(0,0,0,.12)); }
+.hero .kick { font: 800 11px/1 "Nunito", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hero h1 { font: 600 34px/1.02 "Fredoka", sans-serif; color: var(--danger); margin: 8px 0; max-width: 190px; }
+.hero p { max-width: 200px; font-weight: 700; }
+.tok { margin-top: 16px; display: flex; align-items: center; gap: 10px; background: var(--surface); border: 2px solid var(--outline); border-radius: 99px; padding: 5px 14px 5px 5px; width: max-content; }
+.tok .avatar { width: 30px; height: 30px; font-size: 13px; }
+.tok b { font: 600 15px/1 "Fredoka", sans-serif; }
+.tok span { color: var(--muted); font-size: 13px; }
+.jump { display: flex; align-items: center; gap: 10px; background: var(--safe-soft); border: 2px solid var(--outline); border-radius: 16px; padding: 10px 14px; font-size: 14px; }
+.jump .ic { color: var(--safe); }
+.jump b:last-child { margin-left: auto; color: var(--primary); }
+h2 { font: 600 19px/1.1 "Fredoka", sans-serif; }
+.why { padding: 2px 16px; }
+.why .r { display: flex; gap: 12px; padding: 13px 0; align-items: center; }
+.why .r + .r { border-top: 1.5px dashed var(--hair); }
+.why .b { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--c-soft); color: var(--c); flex: none; }
+.why .f { font-weight: 800; }
+.why .p { color: var(--muted); font-size: 13px; }
+.bad { --c: var(--danger); --c-soft: var(--danger-soft); }
+.warn { --c: var(--careful); --c-soft: var(--careful-soft); }
+.dip { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.dip .kick { font: 800 11px/1 "Nunito", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dip p { font: 500 18px/1.3 "Fredoka", sans-serif; }
+.dip p b { color: var(--danger); font-weight: 600; }
+.paws { display: flex; justify-content: space-between; color: var(--surface-2); }
+.paws .on { color: var(--danger); }
+.dip small { color: var(--muted); font-size: 12px; }
+.alt-head { display: flex; gap: 12px; align-items: center; }
+.alt-head img { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--outline); object-fit: cover; }
+.alt-head p { color: var(--muted); font-size: 13px; }
+.alt { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.alt .t { display: flex; align-items: center; gap: 10px; }
+.alt .t b { font: 600 17px/1.1 "Fredoka", sans-serif; display: block; }
+.alt .t span { color: var(--muted); font-size: 13px; }
+.chip { margin-left: auto; font: 800 12px/1 "Nunito", sans-serif; color: var(--safe); background: var(--safe-soft); border: 1.5px solid var(--safe); padding: 6px 10px; border-radius: 99px; white-space: nowrap; }
+.alt .w { font-size: 14px; display: flex; gap: 8px; }
+.alt .w .ic { color: var(--safe); flex: none; }
+.m { display: flex; gap: 8px; }
+.m span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; background: var(--surface-2); padding: 6px 10px; border-radius: 99px; white-space: nowrap; }
+.m .ic { color: var(--muted); }
+.acts { display: flex; gap: 8px; }
+.btn { height: 44px; border-radius: 99px; padding: 0 18px; font: 800 14px/1 "Nunito", sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 2px solid var(--outline); box-shadow: 0 3px 0 var(--outline); background: var(--surface); }
+.btn.pri { background: var(--primary); color: var(--on-primary); flex: 1; }
+.btn.big { flex: none; height: 54px; font-size: 16px; width: 100%; }
+.fine { text-align: center; color: var(--muted); font-size: 12px; }
+.bar { padding: 4px 16px 30px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.bar a { font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<div class="sheet-title">Direction A · Biscuit</div>
+<div class="sheet-vibe">Warm and cosy, like a storybook detective. Cream paper, chunky sticker cards, one denim-blue button colour.</div>
+<div class="pair">
+  <div class="col"><h3>Light</h3><div class="swatches"></div><div class="phone" data-theme="light"></div></div>
+  <div class="col"><h3>Dark</h3><div class="swatches"></div><div class="phone" data-theme="dark"></div></div>
+</div>
+
+<template id="screen">
+  <div class="statusbar"><span>9:41</span><i class="batt"></i></div>
+  <div class="top"><span class="round"><i class="ic ic-back"></i></span><b>Sniff check</b><span class="tag">Sample data</span></div>
+  <div class="body">
+    <section class="sticker hero">
+      <img class="pup" src="../assets/mascot/sniff-alarmed.png" alt="Sniff looking alarmed">
+      <div class="kick">Sniff says</div>
+      <h1>Looks dangerous</h1>
+      <p>This one smells bad. I'd skip it.</p>
+      <div class="tok"><span class="avatar" style="--a:#ff9a6b">M</span><b>Moonpup</b><span>$MOONPUP</span></div>
+    </section>
+    <div class="jump"><i class="ic ic-shield"></i><span>I found <b>3 safer dog coins</b>.</span><b>See them</b></div>
+    <h2>Why</h2>
+    <section class="sticker why">
+      <div class="r bad"><span class="b"><i class="ic ic-clock"></i></span><div><div class="f">6 hours old</div><div class="p">Brand new. Most this young don't last.</div></div></div>
+      <div class="r bad"><span class="b"><i class="ic ic-drop"></i></span><div><div class="f">$18.4K in the pool</div><div class="p">Very thin. You may not be able to sell.</div></div></div>
+      <div class="r bad"><span class="b"><i class="ic ic-users"></i></span><div><div class="f">Top 10 wallets hold 71%</div><div class="p">A few wallets can crash the price.</div></div></div>
+      <div class="r warn"><span class="b"><i class="ic ic-trend"></i></span><div><div class="f">Up 940% in 6 hours</div><div class="p">It already pumped. You'd be buying late.</div></div></div>
+    </section>
+    <section class="sticker dip">
+      <div class="kick">Dip Check</div>
+      <p>Tokens like this fell 70% within a week, <b>8 out of 10 times</b>.</p>
+      <div class="paws"><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg on"></i><i class="ic ic-paw lg"></i><i class="ic ic-paw lg"></i></div>
+      <small>Based on 1,340 similar Solana tokens.</small>
+    </section>
+    <div class="alt-head"><img src="../assets/mascot/sniff-head.png" alt=""><div><h2>Safer alternatives</h2><p>Other dog coins with much less risk.</p></div></div>
+    <section class="sticker alt">
+      <div class="t"><span class="avatar" style="--a:#f2c078">B</span><div><b>Biscuit</b><span>$BISK</span></div><span class="chip">Looks normal</span></div>
+      <div class="m"><span><i class="ic ic-clock sm"></i>14 months old</span><span><i class="ic ic-drop sm"></i>$4.8M liquidity</span></div>
+      <div class="w"><i class="ic ic-shield sm"></i>Over a year old, with 260x more liquidity.</div>
+      <div class="acts"><button class="btn pri">Check this one<i class="ic ic-arrow sm"></i></button><button class="btn"><i class="ic ic-eye sm"></i>Watch</button></div>
+    </section>
+    <section class="sticker alt">
+      <div class="t"><span class="avatar" style="--a:#7fd6ff">F</span><div><b>Fetch</b><span>$FETCH</span></div><span class="chip">Looks normal</span></div>
+      <div class="m"><span><i class="ic ic-clock sm"></i>8 months old</span><span><i class="ic ic-drop sm"></i>$2.1M liquidity</span></div>
+      <div class="w"><i class="ic ic-shield sm"></i>Top 10 wallets hold just 14%.</div>
+      <div class="acts"><button class="btn pri">Check this one<i class="ic ic-arrow sm"></i></button><button class="btn"><i class="ic ic-eye sm"></i>Watch</button></div>
+    </section>
+    <section class="sticker alt">
+      <div class="t"><span class="avatar" style="--a:#c9a2ff">P</span><div><b>Paws</b><span>$PAWS</span></div><span class="chip">Looks normal</span></div>
+      <div class="m"><span><i class="ic ic-clock sm"></i>5 months old</span><span><i class="ic ic-drop sm"></i>$960K liquidity</span></div>
+      <div class="w"><i class="ic ic-shield sm"></i>Steady price. No pump in the last month.</div>
+      <div class="acts"><button class="btn pri">Check this one<i class="ic ic-arrow sm"></i></button><button class="btn"><i class="ic ic-eye sm"></i>Watch</button></div>
+    </section>
+    <p class="fine">Safer isn't the same as safe. Data from CoinGecko. Not financial advice.</p>
+  </div>
+  <div class="bar"><button class="btn pri big"><i class="ic ic-eye"></i>Watch it</button><a>Buy anyway</a></div>
+</template>
+<script src="render.js"></script>
+</body>
+</html>

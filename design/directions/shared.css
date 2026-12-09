@@ -1,0 +1,24 @@
+/* Shared scaffolding for the two palette direction previews. */
+@import url("../icons.css");
+@font-face { font-family: "Fredoka"; src: url("../fonts/fredoka-latin-wght-normal.woff2") format("woff2"); font-weight: 300 700; }
+@font-face { font-family: "Nunito"; src: url("../fonts/nunito-latin-wght-normal.woff2") format("woff2"); font-weight: 200 1000; }
+@font-face { font-family: "Bricolage"; src: url("../fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; }
+@font-face { font-family: "DM Sans"; src: url("../fonts/dm-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 100 1000; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #e9e9ee; padding: 36px; font-family: "DM Sans", system-ui, sans-serif; color: #15151c; -webkit-font-smoothing: antialiased; width: max-content; }
+.sheet-title { font: 800 30px/1.1 "Bricolage", sans-serif; }
+.sheet-vibe { font-size: 16px; margin: 6px 0 20px; color: #4b4b57; }
+.pair { display: flex; gap: 36px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 12px; }
+.col > h3 { font: 700 14px/1 "DM Sans", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #4b4b57; }
+.swatches { display: flex; gap: 6px; }
+.sw { width: 62px; }
+.sw i { display: block; height: 34px; border-radius: 8px; border: 1px solid rgba(0,0,0,.12); }
+.sw b { display: block; font: 700 9px/1.2 "DM Sans", sans-serif; margin-top: 4px; text-transform: uppercase; letter-spacing: .04em; color: #4b4b57; }
+.sw span { display: block; font: 500 9px/1.2 ui-monospace, Menlo, monospace; color: #4b4b57; }
+.phone { width: 390px; border-radius: 36px; overflow: hidden; background: var(--bg); color: var(--text); box-shadow: 0 20px 50px rgba(20,20,40,.18); position: relative; }
+button { font: inherit; color: inherit; border: 0; background: none; }
+.statusbar { height: 50px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 28px 8px; font-weight: 700; font-size: 15px; }
+.statusbar .batt { width: 24px; height: 12px; border: 1.5px solid currentColor; border-radius: 4px; padding: 1.5px; }
+.statusbar .batt::after { content: ""; display: block; height: 100%; width: 72%; background: currentColor; border-radius: 1.5px; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #1c1410; background: var(--a); }

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sniff · Direction B · Inkwell</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+/* Direction B: Inkwell. Cool paper, ink navy, one violet accent, bold verdict header. */
+.phone[data-theme="light"] {
+  --bg: #f3f4fa; --surface: #ffffff; --surface-2: #e9ebf5; --text: #14162b; --muted: #62657f;
+  --primary: #5746e0; --on-primary: #ffffff;
+  --safe: #12936b; --careful: #c97a00; --danger: #dc3350;
+  --safe-soft: #ddf4ec; --careful-soft: #fbebcb; --danger-soft: #fce0e5;
+  --band: #dc3350; --hair: rgba(20, 22, 43, .10);
+}
+.phone[data-theme="dark"] {
+  --bg: #0e0f1e; --surface: #191b31; --surface-2: #242745; --text: #eceefa; --muted: #9ea2c2;
+  --primary: #9a8dff; --on-primary: #0e0f1e;
+  --safe: #3dcb9c; --careful: #f3b341; --danger: #ff6680;
+  --safe-soft: #143329; --careful-soft: #3a2d12; --danger-soft: #3d1823;
+  --band: #a3233d; --hair: rgba(236, 238, 250, .10);
+}
+.phone { font: 500 15px/1.4 "DM Sans", sans-serif; }
+.band { background: var(--band); color: #fff; border-radius: 0 0 32px 32px; padding-bottom: 20px; position: relative; overflow: hidden; }
+.band::after { content: ""; position: absolute; right: -70px; top: 40px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.12); }
+.band > * { position: relative; z-index: 1; }
+.top { display: flex; align-items: center; gap: 12px; padding: 4px 16px 0; }
+.round { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.18); }
+.top b { flex: 1; font: 700 16px/1 "DM Sans", sans-serif; }
+.tag { font: 700 10px/1 "DM Sans", sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 6px 9px; border-radius: 6px; border: 1px dashed rgba(255,255,255,.6); }
+.verdict { padding: 22px 20px 0; min-height: 190px; }
+.verdict img { position: absolute; right: 4px; bottom: -22px; width: 150px; z-index: 1; }
+.kick { font: 700 11px/1 "DM Sans", sans-serif; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+.verdict h1 { font: 800 40px/.98 "Bricolage", sans-serif; letter-spacing: -.02em; margin: 10px 0; max-width: 210px; }
+.verdict p { max-width: 190px; font-weight: 600; }
+.tok { margin: 18px 20px 0; display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,.18); border-radius: 12px; padding: 6px 12px 6px 6px; }
+.tok .avatar { width: 28px; height: 28px; font-size: 12px; border-radius: 8px; }
+.tok span { opacity: .85; font-size: 13px; }
+.body { padding: 18px 16px 20px; display: flex; flex-direction: column; gap: 18px; }
+.card { background: var(--surface); border-radius: 20px; border: 1px solid var(--hair); }
+.jump { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-size: 14px; }
+.jump .ic { color: var(--safe); }
+.jump b:last-child { margin-left: auto; color: var(--primary); }
+h2 { font: 800 20px/1.1 "Bricolage", sans-serif; letter-spacing: -.01em; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { padding: 14px; border-top: 4px solid var(--c); }
+.tile .k { font: 700 11px/1 "DM Sans", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.tile .k .ic { color: var(--c); }
+.tile .v { font: 800 26px/1 "Bricolage", sans-serif; letter-spacing: -.02em; margin: 10px 0 6px; }
+.tile .p { color: var(--muted); font-size: 13px; line-height: 1.3; }
+.bad { --c: var(--danger); }
+.warn { --c: var(--careful); }
+.dip { padding: 16px; display: flex; gap: 14px; align-items: center; }
+.dip .n { font: 800 44px/1 "Bricolage", sans-serif; letter-spacing: -.03em; color: var(--danger); white-space: nowrap; }
+.dip .n small { font-size: 22px; color: var(--muted); }
+.dip .k { font: 700 11px/1 "DM Sans", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.dip p { font-weight: 600; font-size: 14px; line-height: 1.35; }
+.alt-head { display: flex; gap: 12px; align-items: center; }
+.alt-head img { width: 44px; height: 44px; border-radius: 14px; object-fit: cover; }
+.alt-head p { color: var(--muted); font-size: 13px; }
+.alts > .row { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.alts > .row + .row { border-top: 1px solid var(--hair); }
+.row .t { display: flex; align-items: center; gap: 10px; }
+.row .avatar { border-radius: 12px; }
+.row .t b { font: 700 16px/1.2 "DM Sans", sans-serif; display: block; }
+.row .t span { color: var(--muted); font-size: 13px; }
+.chip { margin-left: auto; font: 700 12px/1 "DM Sans", sans-serif; color: var(--safe); background: var(--safe-soft); padding: 6px 9px; border-radius: 8px; white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.row .w { font-size: 14px; color: var(--text); }
+.m { display: flex; gap: 8px; }
+.m span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; background: var(--surface-2); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.m .ic { color: var(--muted); }
+.acts { display: flex; gap: 8px; }
+.btn { height: 42px; border-radius: 12px; padding: 0 16px; font: 700 14px/1 "DM Sans", sans-serif; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--surface-2); }
+.btn.pri { background: var(--primary); color: var(--on-primary); flex: 1; }
+.btn.big { flex: none; height: 54px; font-size: 16px; width: 100%; border-radius: 16px; }
+.fine { text-align: center; color: var(--muted); font-size: 12px; }
+.bar { padding: 4px 16px 30px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.bar a { font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<div class="sheet-title">Direction B · Inkwell</div>
+<div class="sheet-vibe">Crisp and confident, like a detective's notebook. Cool paper, ink navy, one violet button colour, and a bold verdict header.</div>
+<div class="pair">
+  <div class="col"><h3>Light</h3><div class="swatches"></div><div class="phone" data-theme="light"></div></div>
+  <div class="col"><h3>Dark</h3><div class="swatches"></div><div class="phone" data-theme="dark"></div></div>
+</div>
+
+<template id="screen">
+  <div class="band">
+    <div class="statusbar"><span>9:41</span><i class="batt"></i></div>
+    <div class="top"><span class="round"><i class="ic ic-back"></i></span><b>Sniff check</b><span class="tag">Sample data</span></div>
+    <div class="verdict">
+      <div class="kick">Sniff's verdict</div>
+      <h1>Looks dangerous</h1>
+      <p>This one smells bad. I'd skip it.</p>
+      <img src="../assets/mascot/sniff-alarmed.png" alt="Sniff looking alarmed">
+    </div>
+    <div class="tok"><span class="avatar" style="--a:#ff9a6b">M</span><b>Moonpup</b><span>$MOONPUP</span></div>
+  </div>
+  <div class="body">
+    <div class="card jump"><i class="ic ic-shield"></i><span>I found <b>3 safer dog coins</b>.</span><b>See them</b></div>
+    <h2>Why</h2>
+    <div class="grid">
+      <div class="card tile bad"><div class="k"><i class="ic ic-clock sm"></i>Age</div><div class="v">6 hours</div><div class="p">Brand new. Most this young don't last.</div></div>
+      <div class="card tile bad"><div class="k"><i class="ic ic-drop sm"></i>Liquidity</div><div class="v">$18.4K</div><div class="p">Very thin. You may not be able to sell.</div></div>
+      <div class="card tile bad"><div class="k"><i class="ic ic-users sm"></i>Top 10 wallets</div><div class="v">71%</div><div class="p">A few wallets can crash the price.</div></div>
+      <div class="card tile warn"><div class="k"><i class="ic ic-trend sm"></i>Price, 6 hours</div><div class="v">+940%</div><div class="p">It already pumped. You'd be buying late.</div></div>
+    </div>
+    <section class="card dip">
+      <div class="n">8<small>/10</small></div>
+      <div><div class="k">Dip Check</div><p>Tokens like this fell 70% within a week, 8 out of 10 times.</p></div>
+    </section>
+    <div class="alt-head"><img src="../assets/mascot/sniff-head.png" alt=""><div><h2>Safer alternatives</h2><p>Other dog coins with much less risk.</p></div></div>
+    <section class="card alts">
+      <div class="row">
+        <div class="t"><span class="avatar" style="--a:#f2c078">B</span><div><b>Biscuit</b><span>$BISK</span></div><span class="chip">Looks normal</span></div>
+      <div class="m"><span><i class="ic ic-clock sm"></i>14 months old</span><span><i class="ic ic-drop sm"></i>$4.8M liquidity</span></div>
+        <div class="w">Over a year old, with 260x more liquidity.</div>
+        <div class="acts"><button class="btn pri">Check this one<i class="ic ic-arrow sm"></i></button><button class="btn"><i class="ic ic-eye sm"></i>Watch</button></div>
+      </div>
+      <div class="row">
+        <div class="t"><span class="avatar" style="--a:#7fd6ff">F</span><div><b>Fetch</b><span>$FETCH</span></div><span class="chip">Looks normal</span></div>
+      <div class="m"><span><i class="ic ic-clock sm"></i>8 months old</span><span><i class="ic ic-drop sm"></i>$2.1M liquidity</span></div>
+        <div class="w">Top 10 wallets hold just 14%.</div>
+        <div class="acts"><button class="btn pri">Check this one<i class="ic ic-arrow sm"></i></button><button class="btn"><i class="ic ic-eye sm"></i>Watch</button></div>
+      </div>
+      <div class="row">
+        <div class="t"><span class="avatar" style="--a:#c9a2ff">P</span><div><b>Paws</b><span>$PAWS</span></div><span class="chip">Looks normal</span></div>
+      <div class="m"><span><i class="ic ic-clock sm"></i>5 months old</span><span><i class="ic ic-drop sm"></i>$960K liquidity</span></div>
+        <div class="w">Steady price. No pump in the last month.</div>
+        <div class="acts"><button class="btn pri">Check this one<i class="ic ic-arrow sm"></i></button><button class="btn"><i class="ic ic-eye sm"></i>Watch</button></div>
+      </div>
+    </section>
+    <p class="fine">Safer isn't the same as safe. Data from CoinGecko. Not financial advice.</p>
+  </div>
+  <div class="bar"><button class="btn pri big"><i class="ic ic-eye"></i>Watch it</button><a>Buy anyway</a></div>
+</template>
+<script src="render.js"></script>
+</body>
+</html>
