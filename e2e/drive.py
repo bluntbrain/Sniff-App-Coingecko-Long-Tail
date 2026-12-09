@@ -244,11 +244,17 @@ def main():
         step(f"{name}: back to home", tap(text="Check another token"))
         step(f"{name}: home shows again", wait_for(20, text="Token address") is not None)
 
+    # 7. Share to check: send text with a link, the way another app's share sheet would.
+    shared = f"look at this https://example.com/solana/tokens/{TOKENS[-1][1]}"
+    shell(f"am start -a android.intent.action.SEND -t text/plain -n {SNIFF}/.MainActivity --es android.intent.extra.TEXT '{shared}'")
+    step("share: result screen shows", wait_for(60, text="SNIFF VERDICT") is not None)
+    shot("share-result")
+
     finish()
 
 
 def wait_scroll_for(text):
-    for _ in range(5):
+    for _ in range(12):
         if find(dump(), text=text):
             return True
         shell("input swipe 540 1500 540 800 200")
