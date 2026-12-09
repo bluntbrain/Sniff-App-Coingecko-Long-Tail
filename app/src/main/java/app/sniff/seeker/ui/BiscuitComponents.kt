@@ -82,11 +82,13 @@ fun BiscuitButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     primary: Boolean = true,
+    /** The buzz this button gives when tapped. */
+    haptic: HapticEvent = HapticEvent.TAP,
 ) {
     val colors = Biscuit.colors
     val fill = if (primary) colors.primary else colors.surface
     val label = if (primary) colors.onPrimary else colors.text
-    val haptic = rememberHaptic()
+    val buzz = rememberHaptic()
     val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
@@ -100,7 +102,7 @@ fun BiscuitButton(
                 enabled = enabled,
                 role = Role.Button,
             ) {
-                haptic(HapticEvent.TAP)
+                buzz(haptic)
                 onClick()
             }
             .defaultMinSize(minHeight = 52.dp)

@@ -27,9 +27,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.HapticMap
+import app.sniff.seeker.feel.Onboarding
 import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.ConnectScreen
 import app.sniff.seeker.ui.HomeScreen
+import app.sniff.seeker.ui.OnboardingScreen
 import app.sniff.seeker.ui.ResultScreen
 import app.sniff.seeker.ui.ScanScreen
 import app.sniff.seeker.ui.theme.Biscuit
@@ -39,12 +41,17 @@ class MainActivity : ComponentActivity() {
     private val checkViewModel: CheckViewModel by viewModels()
     private var showWallet by mutableStateOf(false)
     private var showScan by mutableStateOf(false)
+    private var showOnboarding by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Only on a fresh start: after a rotation the same share must not run again.
         if (savedInstanceState == null) handleShare(intent)
+        showOnboarding = Onboarding.shouldShow(
+            alreadySeen = Onboarding.seen(this),
+            openedByShare = intent?.action == Intent.ACTION_SEND,
+        )
 
         setContent {
             SniffTheme {
@@ -86,6 +93,14 @@ class MainActivity : ComponentActivity() {
                         .padding(innerPadding)
                         .imePadding()
                     when {
+                        showOnboarding -> OnboardingScreen(
+                            onDone = {
+                                Onboarding.markSeen(this)
+                                showOnboarding = false
+                            },
+                            modifier = screen,
+                        )
+
                         showWallet -> {
                             BackHandler { showWallet = false }
                             ConnectScreen(
@@ -160,6 +175,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
         showWallet = false
         showScan = false
+        showOnboarding = false
         checkViewModel.checkShared(intent.getStringExtra(Intent.EXTRA_TEXT))
     }
 

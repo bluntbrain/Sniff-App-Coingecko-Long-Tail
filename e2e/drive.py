@@ -202,6 +202,10 @@ def main():
 
     # 2. Sniff home.
     shell(f"am start -n {SNIFF}/.MainActivity")
+    # First launch shows the onboarding slides. Skip them.
+    if wait_for(25, text="Skip") is not None:
+        shot("sniff-onboarding")
+        step("skip onboarding", tap(text="Skip", scroll=False))
     step("Sniff home opens", wait_for(40, text="Token address") is not None)
     shot("sniff-home")
 
