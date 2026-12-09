@@ -1,86 +1,107 @@
+<p align="center">
+  <img src="design/assets/banners/sniff-banner.jpg" alt="Sniff. Before you ape, sniff it." width="100%">
+</p>
+
 # Sniff
 
-**Share to Check: a 3-second safety verdict on any Solana token, before you buy.**
+**Before you ape, sniff it.**
+
+Sniff is a Share to Check app for Solana tokens. You see a token in a post, tap Share, pick Sniff from the Android share sheet, and get a friendly verdict in about three seconds: **Looks normal**, **Careful** or **Looks dangerous**, with the reasons in plain words. The data comes from CoinGecko.
+
+It is being built for the CoinGecko Long Tail hackathon.
+
+> **Status:** design is done, the app logic is not built yet. Every token, number and post in the screens below is sample data.
 
 ## The problem
 
-You're scrolling X or Telegram. Someone posts a new Solana token: "this is going to 100x". Your hands itch to buy.
-
-Today you have two options:
-
-- Buy blind.
-- Copy the address, open three websites, and check by hand.
-
-Most people buy blind.
-
-## The idea
-
-1. Tap **Share** on the post or link.
-2. Pick **Sniff** from your phone's share menu.
-3. In about 3 seconds, get one clean verdict card.
-
-No copy-pasting. No tabs. You never leave the app you were in for long.
-
-## The verdict card
-
-Built on CoinGecko data, the card shows four things:
-
-**1. A verdict in one line**
-
-| Colour | Verdict |
-| --- | --- |
-| 🟢 Green | Looks normal |
-| 🟡 Yellow | Careful |
-| 🔴 Red | Looks dangerous |
-
-**2. Why, in plain words**
-
-- How old the token is
-- How much real trading liquidity it has
-- How concentrated the holders are
-- Whether the price has already pumped
-
-**3. A history line (Dip Check)**
-
-What happened to tokens that looked like this one. For example:
-
-> Tokens like this fell 70% within a week, 8 out of 10 times.
-
-**4. Two buttons**
-
-- **Watch it** — alert me later
-- **Buy** — via the wallet
+You're scrolling X or Telegram. Someone posts a new token and says it's going to 100x. Today you either buy blind, or copy the address, open three websites and check by hand. Most people buy blind.
 
 ## How it works
 
+1. **Share.** Tap Share on a post, link or token address and pick Sniff.
+2. **Loading.** Sniff finds the token, checks liquidity and holders, and compares it with tokens like it.
+3. **Verdict.** One line: Looks normal, Careful or Looks dangerous.
+4. **Why.** Four short reasons: how old the token is, how much liquidity is in the pool, how much the top wallets hold, and whether the price already pumped.
+5. **Dip Check.** What happened to tokens that looked like this one.
+6. **Next step.** Watch it (get an alert later) or Buy via wallet.
+
+## Dip Check
+
+Dip Check answers one question: how often did similar tokens fall 70% within a week?
+
+It compares the token with similar Solana tokens and shows the answer as ten paw prints. Eight filled paws means it happened 8 out of 10 times.
+
+## Safer alternatives
+
+<p align="center">
+  <img src="design/assets/banners/sniff-safer-alternatives.jpg" alt="A dangerous token on the left, three safer ones on the right" width="100%">
+</p>
+
+When a token comes back Careful or Looks dangerous, Sniff doesn't stop at "no". It shows two or three similar tokens, from the same category or story, that carry much less risk. Each one has its own verdict chip, age, liquidity and a one-line reason it is safer.
+
+Tap **Check this one** to open a **Why it's safer** screen that puts the two tokens side by side.
+
+Safer isn't the same as safe. Sniff gives a quick read on risk. It is not financial advice.
+
+## Screens
+
+All nine screens, in light and dark. Sample data throughout.
+
+![All screens, light mode](design/previews/all-screens-light.png)
+
+![All screens, dark mode](design/previews/all-screens-dark.png)
+
+A closer look:
+
+| Share sheet | Loading | Looks dangerous | Home |
+| :---: | :---: | :---: | :---: |
+| <img src="design/previews/light/01-share-sheet.png" width="190" alt="Share sheet, light"> | <img src="design/previews/dark/02-loading.png" width="190" alt="Loading, dark"> | <img src="design/previews/light/05-verdict-danger.png" width="190" alt="Looks dangerous, light"> | <img src="design/previews/dark/07-home.png" width="190" alt="Home, dark"> |
+
+| Looks normal | Careful | Safer alternative | Empty state |
+| :---: | :---: | :---: | :---: |
+| <img src="design/previews/dark/03-verdict-safe.png" width="190" alt="Looks normal, dark"> | <img src="design/previews/light/04-verdict-careful.png" width="190" alt="Careful, light"> | <img src="design/previews/light/06-safer-alternative.png" width="190" alt="Safer alternative, light"> | <img src="design/previews/dark/09-empty.png" width="190" alt="Empty state, dark"> |
+
+To browse them yourself, open `design/index.html` in a browser. Add `?theme=light` or `?theme=dark` to any screen to switch mode.
+
+## Design system: Biscuit
+
+Warm paper, chunky sticker cards, rounded headlines and one denim-blue button colour. The colours come from the puppy's fur, so the only teal and purple on screen is the Solana pendant on his collar.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| Background | `#fbf3e4` | `#1d1611` |
+| Surface | `#ffffff` | `#2a2019` |
+| Text | `#2b1d14` | `#f8ecdb` |
+| Primary | `#2d5bd7` | `#8db0ff` |
+| Safe | `#2e9e6a` | `#5fcb95` |
+| Careful | `#d99512` | `#f2c04e` |
+| Danger | `#d8432f` | `#f47b68` |
+
+Headlines are set in Fredoka and body text in Nunito, both under the Open Font License. The full set of tokens, with both themes, is in [`design/tokens.css`](design/tokens.css).
+
+## The plan
+
+- An Android app in Kotlin and Jetpack Compose, started from the Solana Mobile Seeker template.
+- CoinGecko API for token age, liquidity, holders and price history.
+- Mobile Wallet Adapter for the Buy via wallet step.
+- An Android share target, so Sniff shows up in the share sheet of any app.
+
+## Repo layout
+
 ```
-Share a post or link
-        │
-        ▼
-Find the token address in the shared text
-        │
-        ▼
-Pull token data from CoinGecko
-(age, liquidity, holders, price history)
-        │
-        ▼
-Score the signals  ──►  Green / Yellow / Red
-        │
-        ▼
-Dip Check: compare against similar past tokens
-        │
-        ▼
-Verdict card  ──►  Watch it  |  Buy
+README.md
+design/
+  index.html          all nine screens side by side
+  01 to 09 *.html     one file per screen, light and dark
+  tokens.css          colours, type, radius and spacing for both themes
+  biscuit.css         the components
+  assets/mascot/      the puppy, in six poses, plus the app icon
+  assets/banners/     the images used in this README
+  previews/           PNG previews of every screen in both modes
+  directions/         the two palette studies we chose between
+  old/                the first design pass, kept for reference
 ```
 
-## Why long-tail tokens
+## A small promise
 
-Big tokens are already well covered. The risk is in the long tail: tokens that are hours or days old, with thin liquidity and a handful of wallets holding most of the supply. That's where people lose money, and that's where a fast check helps most.
-
-## Status
-
-Idea stage. No code yet — this README is the starting point.
-
-## Disclaimer
-
-Sniff gives a quick read on risk. It isn't financial advice, and a green verdict doesn't mean a token is safe.
+Sniff tells you what it sees and why. It won't tell you what to buy. 🐾
