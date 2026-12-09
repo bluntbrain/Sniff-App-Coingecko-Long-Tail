@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · All screens</title>
+<link rel="stylesheet" href="sniff.css">
+<style>
+body { display: block; padding: 40px; }
+h1 { font: var(--t-display); }
+.lead { color: var(--text-muted); margin: 8px 0 32px; max-width: 640px; }
+.board { display: flex; flex-wrap: wrap; gap: 40px 32px; }
+figure { display: flex; flex-direction: column; gap: 12px; }
+figcaption { font: var(--t-heading); display: flex; justify-content: space-between; }
+figcaption a { font: var(--t-small); color: var(--sol-teal); }
+iframe { width: 390px; height: 844px; border: 1px solid var(--line-strong); border-radius: 40px; background: var(--bg); }
+</style>
+</head>
+<body>
+<h1>Sniff <span class="grad-text">screens</span></h1>
+<p class="lead">Design pass, 390 x 844. All tokens and numbers are invented sample data. Mascot art lives in assets/mascot/. Swap a PNG there and every screen that uses it updates. Long screens scroll inside their frame.</p>
+<div class="board">
+  <figure><figcaption>1. Share sheet<a href="01-share-sheet.html">Open</a></figcaption><iframe src="01-share-sheet.html" title="1. Share sheet"></iframe></figure>
+  <figure><figcaption>2. Loading<a href="02-loading.html">Open</a></figcaption><iframe src="02-loading.html" title="2. Loading"></iframe></figure>
+  <figure><figcaption>3. Verdict: Looks normal<a href="03-verdict-safe.html">Open</a></figcaption><iframe src="03-verdict-safe.html" title="3. Verdict: Looks normal"></iframe></figure>
+  <figure><figcaption>4. Verdict: Careful<a href="04-verdict-careful.html">Open</a></figcaption><iframe src="04-verdict-careful.html" title="4. Verdict: Careful"></iframe></figure>
+  <figure><figcaption>5. Verdict: Looks dangerous<a href="05-verdict-danger.html">Open</a></figcaption><iframe src="05-verdict-danger.html" title="5. Verdict: Looks dangerous"></iframe></figure>
+  <figure><figcaption>6. Safer alternative<a href="06-safer-alternative.html">Open</a></figcaption><iframe src="06-safer-alternative.html" title="6. Safer alternative"></iframe></figure>
+  <figure><figcaption>7. Home and recent sniffs<a href="07-home.html">Open</a></figcaption><iframe src="07-home.html" title="7. Home and recent sniffs"></iframe></figure>
+  <figure><figcaption>8. Watchlist<a href="08-watchlist.html">Open</a></figcaption><iframe src="08-watchlist.html" title="8. Watchlist"></iframe></figure>
+  <figure><figcaption>9. Empty state<a href="09-empty.html">Open</a></figcaption><iframe src="09-empty.html" title="9. Empty state"></iframe></figure>
+</div>
+</body>
+</html>

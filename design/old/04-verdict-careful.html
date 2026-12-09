@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · Verdict · Careful</title>
+<link rel="stylesheet" href="sniff.css">
+</head>
+<body>
+<!-- Design mock only. All tokens, numbers and posts are invented sample data. -->
+<main class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i class="bars"></i><i class="batt"></i></span></div>
+<header class="topbar"><button class="iconbtn" aria-label="Back"><i class="ic ic-back"></i></button><span class="title">Sniff check</span><span class="pill sample">Sample data</span></header>
+<div class="content">
+<section class="verdict is-caution">
+  <div class="row" style="align-items:flex-start">
+    <div style="flex:1;min-width:0">
+      <div class="kicker"><span class="dot"></span>Sniff's verdict</div>
+      <h1>Careful</h1>
+      <p class="say">Not a scam smell, but go slow.</p>
+    </div>
+    <div class="slot " data-slot="sniff-tilt" data-mood="Head tilt, unsure" style="--w:112px;--h:156px"></div>
+  </div>
+  <div class="who">
+    <div class="token"><span class="avatar " style="--a:#9be36b">G</span><div><div class="name">Gigafrog</div><div class="meta">$GFROG · <span class="mono">Fr0g…k2Lm</span></div></div></div>
+    <span class="pill">Solana</span>
+  </div>
+</section>
+<a class="notice is-good" href="#safer"><i class="ic ic-shield"></i><span style="flex:1">I found <b>2 safer frog coins</b> too.</span><b style="color:var(--good)">See them</b></a>
+<section>
+  <div class="section-head" style="margin-bottom:10px"><h2>Why</h2></div>
+  <div class="card reasons">
+    <div class="reason is-caution"><span class="badge"><i class="ic ic-clock"></i></span><div class="body"><div class="label">Age</div><div class="fact">9 days old</div><div class="plain">Still very new.</div></div></div>
+    <div class="reason is-good"><span class="badge"><i class="ic ic-drop"></i></span><div class="body"><div class="label">Liquidity</div><div class="fact">$212K in the pool</div><div class="plain">Fine for small buys.</div></div></div>
+    <div class="reason is-caution"><span class="badge"><i class="ic ic-users"></i></span><div class="body"><div class="label">Holders</div><div class="fact">Top 10 wallets hold 38%</div><div class="plain">A few big wallets could dump.</div></div></div>
+    <div class="reason is-caution"><span class="badge"><i class="ic ic-trend"></i></span><div class="body"><div class="label">Price</div><div class="fact">Up 180% this week</div><div class="plain">A lot of the run may be over.</div></div></div>
+  </div>
+</section>
+<section class="card dip is-caution">
+  <div class="tag"><i class="ic ic-history sm"></i>Dip Check</div>
+  <p>Tokens like this fell 70% within a week, <b>5 out of 10 times</b>.</p>
+  <div class="tally" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="note">Based on 286 similar Solana tokens.</div>
+</section>
+<section class="alts" id="safer">
+  <div class="alts-intro"><div class="slot round" data-slot="sniff-head" data-mood="Head only, friendly" style="--w:44px;--h:44px"></div><div><h2 style="font:var(--t-heading)">Safer alternatives</h2><p class="sub">Other frog coins with less risk.</p></div></div>
+  <article class="card alt">
+    <div class="top"><div class="token"><span class="avatar " style="--a:#6be3b4">L</span><div><div class="name">Lilypad</div><div class="meta">$LILY</div></div></div><span class="chip is-good">Looks normal</span></div>
+    <div class="stats"><div class="stat"><div class="k"><i class="ic ic-clock sm"></i>Age</div><div class="v">11 months</div></div><div class="stat"><div class="k"><i class="ic ic-drop sm"></i>Liquidity</div><div class="v">$3.2M</div></div></div>
+    <p class="why"><i class="ic ic-shield sm"></i><span>Older, with 15x more liquidity.</span></p>
+    <div class="acts"><a class="btn sm primary" href="06-safer-alternative.html">Check this one<i class="ic ic-arrow sm"></i></a><button class="btn sm secondary fit"><i class="ic ic-eye sm"></i>Watch</button></div>
+  </article>
+  <article class="card alt">
+    <div class="top"><div class="token"><span class="avatar " style="--a:#7fb0ff">P</span><div><div class="name">Pond</div><div class="meta">$POND</div></div></div><span class="chip is-good">Looks normal</span></div>
+    <div class="stats"><div class="stat"><div class="k"><i class="ic ic-clock sm"></i>Age</div><div class="v">7 months</div></div><div class="stat"><div class="k"><i class="ic ic-drop sm"></i>Liquidity</div><div class="v">$1.4M</div></div></div>
+    <p class="why"><i class="ic ic-shield sm"></i><span>No single wallet holds more than 3%.</span></p>
+    <div class="acts"><a class="btn sm primary" href="06-safer-alternative.html">Check this one<i class="ic ic-arrow sm"></i></a><button class="btn sm secondary fit"><i class="ic ic-eye sm"></i>Watch</button></div>
+  </article>
+  <p class="fineprint">Safer isn't the same as safe. Check before you buy.</p>
+</section>
+<p class="fineprint">Data from CoinGecko. Not financial advice.</p>
+</div>
+<footer class="actionbar"><div class="row"><button class="btn primary"><i class="ic ic-eye"></i>Watch it</button><button class="btn secondary"><i class="ic ic-wallet"></i>Buy via wallet</button></div></footer>
+</main>
+<script src="slots.js"></script>
+</body>
+</html>

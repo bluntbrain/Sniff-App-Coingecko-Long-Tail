@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · Empty state</title>
+<link rel="stylesheet" href="sniff.css">
+</head>
+<body>
+<!-- Design mock only. All tokens, numbers and posts are invented sample data. -->
+<main class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i class="bars"></i><i class="batt"></i></span></div>
+<header class="topbar" style="height:64px"><div class="slot round" data-slot="sniff-head" data-mood="Head only, friendly" style="--w:48px;--h:48px"></div><div style="flex:1"><div style="font:var(--t-title)">Hi, I'm Sniff</div><div class="sub">Your token-checking puppy.</div></div><span class="pill sample">Sample data</span></header>
+<div class="content center" style="gap:var(--s-5)">
+  <div class="slot " data-slot="sniff-nose-up" data-mood="Nose up in the air, sniffing" style="--w:190px;--h:290px"></div>
+  <div>
+    <h1 style="font:var(--t-display)">No sniffs yet</h1>
+    <p class="sub" style="margin-top:8px;font-size:15px;max-width:300px">Share a token post to Sniff, or paste an address below. I'll tell you if it smells off.</p>
+  </div>
+  <div style="width:100%"><div class="field"><i class="ic ic-paste"></i><span class="ph">Paste a token address or link</span><button class="btn sm primary fit">Sniff</button></div></div>
+  <div style="display:flex;gap:var(--s-2);width:100%;text-align:left">
+    <div class="stat"><div class="k grad-text">Step 1</div><div class="v" style="font-size:14px">Tap Share</div></div>
+    <div class="stat"><div class="k grad-text">Step 2</div><div class="v" style="font-size:14px">Pick Sniff</div></div>
+    <div class="stat"><div class="k grad-text">Step 3</div><div class="v" style="font-size:14px">Get a verdict</div></div>
+  </div>
+</div>
+<nav class="tabbar">
+  <a class="tab on"><i class="ic ic-home lg"></i>Home</a>
+  <a class="tab "><i class="ic ic-eye lg"></i>Watchlist</a>
+</nav>
+</main>
+<script src="slots.js"></script>
+</body>
+</html>

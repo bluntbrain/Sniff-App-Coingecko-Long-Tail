@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · Verdict · Looks dangerous</title>
+<link rel="stylesheet" href="sniff.css">
+</head>
+<body>
+<!-- Design mock only. All tokens, numbers and posts are invented sample data. -->
+<main class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i class="bars"></i><i class="batt"></i></span></div>
+<header class="topbar"><button class="iconbtn" aria-label="Back"><i class="ic ic-back"></i></button><span class="title">Sniff check</span><span class="pill sample">Sample data</span></header>
+<div class="content">
+<section class="verdict is-bad">
+  <div class="row" style="align-items:flex-start">
+    <div style="flex:1;min-width:0">
+      <div class="kicker"><span class="dot"></span>Sniff's verdict</div>
+      <h1>Looks dangerous</h1>
+      <p class="say">This one smells bad. I'd skip it.</p>
+    </div>
+    <div class="slot " data-slot="sniff-alarmed" data-mood="Alarmed, ears up, wide eyes" style="--w:112px;--h:156px"></div>
+  </div>
+  <div class="who">
+    <div class="token"><span class="avatar " style="--a:#ff9a6b">M</span><div><div class="name">Moonpup</div><div class="meta">$MOONPUP · <span class="mono">7xKp…9fQa</span></div></div></div>
+    <span class="pill">Solana</span>
+  </div>
+</section>
+<a class="notice is-good" href="#safer"><i class="ic ic-shield"></i><span style="flex:1">I found <b>3 safer dog coins</b> for you.</span><b style="color:var(--good)">See them</b></a>
+<section>
+  <div class="section-head" style="margin-bottom:10px"><h2>Why</h2></div>
+  <div class="card reasons">
+    <div class="reason is-bad"><span class="badge"><i class="ic ic-clock"></i></span><div class="body"><div class="label">Age</div><div class="fact">6 hours old</div><div class="plain">Brand new. Most this young don't last.</div></div></div>
+    <div class="reason is-bad"><span class="badge"><i class="ic ic-drop"></i></span><div class="body"><div class="label">Liquidity</div><div class="fact">$18.4K in the pool</div><div class="plain">Very thin. You may not be able to sell.</div></div></div>
+    <div class="reason is-bad"><span class="badge"><i class="ic ic-users"></i></span><div class="body"><div class="label">Holders</div><div class="fact">Top 10 wallets hold 71%</div><div class="plain">A few wallets can crash the price.</div></div></div>
+    <div class="reason is-caution"><span class="badge"><i class="ic ic-trend"></i></span><div class="body"><div class="label">Price</div><div class="fact">Up 940% in 6 hours</div><div class="plain">It already pumped. You'd be buying late.</div></div></div>
+  </div>
+</section>
+<section class="card dip is-bad">
+  <div class="tag"><i class="ic ic-history sm"></i>Dip Check</div>
+  <p>Tokens like this fell 70% within a week, <b>8 out of 10 times</b>.</p>
+  <div class="tally" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+  <div class="note">Based on 1,340 similar Solana tokens.</div>
+</section>
+<section class="alts" id="safer">
+  <div class="alts-intro"><div class="slot round" data-slot="sniff-head" data-mood="Head only, friendly" style="--w:44px;--h:44px"></div><div><h2 style="font:var(--t-heading)">Safer alternatives</h2><p class="sub">Other dog coins with much less risk.</p></div></div>
+  <article class="card alt">
+    <div class="top"><div class="token"><span class="avatar " style="--a:#f2c078">B</span><div><div class="name">Biscuit</div><div class="meta">$BISK</div></div></div><span class="chip is-good">Looks normal</span></div>
+    <div class="stats"><div class="stat"><div class="k"><i class="ic ic-clock sm"></i>Age</div><div class="v">14 months</div></div><div class="stat"><div class="k"><i class="ic ic-drop sm"></i>Liquidity</div><div class="v">$4.8M</div></div></div>
+    <p class="why"><i class="ic ic-shield sm"></i><span>Over a year old, with 260x more liquidity.</span></p>
+    <div class="acts"><a class="btn sm primary" href="06-safer-alternative.html">Check this one<i class="ic ic-arrow sm"></i></a><button class="btn sm secondary fit"><i class="ic ic-eye sm"></i>Watch</button></div>
+  </article>
+  <article class="card alt">
+    <div class="top"><div class="token"><span class="avatar " style="--a:#7fd6ff">F</span><div><div class="name">Fetch</div><div class="meta">$FETCH</div></div></div><span class="chip is-good">Looks normal</span></div>
+    <div class="stats"><div class="stat"><div class="k"><i class="ic ic-clock sm"></i>Age</div><div class="v">8 months</div></div><div class="stat"><div class="k"><i class="ic ic-drop sm"></i>Liquidity</div><div class="v">$2.1M</div></div></div>
+    <p class="why"><i class="ic ic-shield sm"></i><span>Top 10 wallets hold just 14%.</span></p>
+    <div class="acts"><a class="btn sm primary" href="06-safer-alternative.html">Check this one<i class="ic ic-arrow sm"></i></a><button class="btn sm secondary fit"><i class="ic ic-eye sm"></i>Watch</button></div>
+  </article>
+  <article class="card alt">
+    <div class="top"><div class="token"><span class="avatar " style="--a:#c9a2ff">P</span><div><div class="name">Paws</div><div class="meta">$PAWS</div></div></div><span class="chip is-good">Looks normal</span></div>
+    <div class="stats"><div class="stat"><div class="k"><i class="ic ic-clock sm"></i>Age</div><div class="v">5 months</div></div><div class="stat"><div class="k"><i class="ic ic-drop sm"></i>Liquidity</div><div class="v">$960K</div></div></div>
+    <p class="why"><i class="ic ic-shield sm"></i><span>Steady price. No pump in the last month.</span></p>
+    <div class="acts"><a class="btn sm primary" href="06-safer-alternative.html">Check this one<i class="ic ic-arrow sm"></i></a><button class="btn sm secondary fit"><i class="ic ic-eye sm"></i>Watch</button></div>
+  </article>
+  <p class="fineprint">Safer isn't the same as safe. Check before you buy.</p>
+</section>
+<p class="fineprint">Data from CoinGecko. Not financial advice.</p>
+</div>
+<footer class="actionbar"><button class="btn primary" style="flex:none"><i class="ic ic-eye"></i>Watch it</button><button class="btn quiet" style="align-self:center">Buy anyway</button></footer>
+</main>
+<script src="slots.js"></script>
+</body>
+</html>

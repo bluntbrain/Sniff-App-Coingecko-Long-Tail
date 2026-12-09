@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sniff · Home</title>
+<link rel="stylesheet" href="sniff.css">
+</head>
+<body>
+<!-- Design mock only. All tokens, numbers and posts are invented sample data. -->
+<main class="screen">
+<div class="statusbar"><span>9:41</span><span class="sys"><i class="bars"></i><i class="batt"></i></span></div>
+<header class="topbar" style="height:64px"><div class="slot round" data-slot="sniff-head" data-mood="Head only, friendly" style="--w:48px;--h:48px"></div><div style="flex:1"><div style="font:var(--t-title)">Hi, I'm Sniff</div><div class="sub">What are we checking today?</div></div><span class="pill sample">Sample data</span></header>
+<div class="content">
+<div class="field"><i class="ic ic-paste"></i><span class="ph">Paste a token address or link</span><button class="btn sm primary fit">Sniff</button></div>
+<div class="notice"><i class="ic ic-share"></i><span>Faster: tap <b>Share</b> on any post and pick <b>Sniff</b>.</span></div>
+<div class="card" style="display:flex;align-items:center;gap:var(--s-3);padding:10px var(--s-4) 10px 10px;background:linear-gradient(120deg,rgba(20,241,149,.08),rgba(153,69,255,.08)),var(--surface)">
+  <div class="slot " data-slot="sniff-happy" data-mood="Happy, tail wagging" style="--w:64px;--h:92px"></div>
+  <div style="flex:1"><div class="sub">This week</div><div style="font:var(--t-heading);margin-top:2px">12 sniffs, <span class="grad-text">4 bad ones dodged</span></div><div class="sub" style="margin-top:2px">Good nose. Keep checking.</div></div>
+</div>
+<section>
+  <div class="section-head" style="margin-bottom:10px"><h2>Recent sniffs</h2><span class="more">See all</span></div>
+  <div class="card list">
+    <a class="item is-bad"><span class="dot"></span><span class="avatar " style="--a:#ff9a6b">M</span><div class="grow"><div class="line1">Moonpup<span class="tick">$MOONPUP</span></div><div class="line2"><b>Looks dangerous</b> · 6 hours old</div></div><span class="when">2m</span></a>
+    <a class="item is-caution"><span class="dot"></span><span class="avatar " style="--a:#9be36b">G</span><div class="grow"><div class="line1">Gigafrog<span class="tick">$GFROG</span></div><div class="line2"><b>Careful</b> · big wallets</div></div><span class="when">1h</span></a>
+    <a class="item is-good"><span class="dot"></span><span class="avatar " style="--a:#f2c078">B</span><div class="grow"><div class="line1">Biscuit<span class="tick">$BISK</span></div><div class="line2"><b>Looks normal</b> · all clear</div></div><span class="when">3h</span></a>
+    <a class="item is-bad"><span class="dot"></span><span class="avatar " style="--a:#ff7f9c">R</span><div class="grow"><div class="line1">Rugzilla<span class="tick">$RUGZ</span></div><div class="line2"><b>Looks dangerous</b> · can't sell</div></div><span class="when">Tue</span></a>
+    <a class="item is-good"><span class="dot"></span><span class="avatar " style="--a:#6be3b4">L</span><div class="grow"><div class="line1">Lilypad<span class="tick">$LILY</span></div><div class="line2"><b>Looks normal</b> · all clear</div></div><span class="when">Tue</span></a>
+    <a class="item is-caution"><span class="dot"></span><span class="avatar " style="--a:#ffd36b">C</span><div class="grow"><div class="line1">Catnap<span class="tick">$NAP</span></div><div class="line2"><b>Careful</b> · already pumped</div></div><span class="when">Mon</span></a>
+  </div>
+</section>
+</div>
+<nav class="tabbar">
+  <a class="tab on"><i class="ic ic-home lg"></i>Home</a>
+  <a class="tab "><i class="ic ic-eye lg"></i>Watchlist</a>
+</nav>
+</main>
+<script src="slots.js"></script>
+</body>
+</html>
