@@ -46,9 +46,8 @@ import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Verdict
 import app.sniff.seeker.check.VerdictRules
 import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.MascotAssets
 import app.sniff.seeker.feel.appear
-import app.sniff.seeker.feel.bounceIn
-import app.sniff.seeker.feel.breathing
 import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.feel.shake
 import app.sniff.seeker.feel.washColor
@@ -117,14 +116,9 @@ fun ResultScreen(
                 PillButton("Back", onClick = onBack)
             }
 
-            Image(
-                painter = painterResource(look.puppy),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .height(180.dp)
-                    .bounceIn()
-                    .breathing(),
+            MascotLoop(
+                state = MascotAssets.forVerdict(report.verdict, report.enoughData),
+                fallback = look.puppy,
             )
 
             StickerCard(

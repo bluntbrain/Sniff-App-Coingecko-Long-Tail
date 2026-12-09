@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mascot loops and posters are looked up by name at run time, so the release
+     build's resource shrinker must not remove them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/loop_*,@drawable/poster_*" />

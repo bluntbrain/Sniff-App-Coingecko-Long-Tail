@@ -50,8 +50,7 @@ import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.LoadingDots
-import app.sniff.seeker.feel.bounceIn
-import app.sniff.seeker.feel.breathing
+import app.sniff.seeker.feel.MascotState
 import app.sniff.seeker.feel.pressSquash
 import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.theme.Biscuit
@@ -99,21 +98,11 @@ fun HomeScreen(
                 )
             }
 
-            Image(
-                painter = painterResource(
-                    when {
-                        state.loading -> R.drawable.sniff_sniffing
-                        state.problem != null -> R.drawable.sniff_tilt
-                        else -> R.drawable.sniff_nose_up
-                    },
-                ),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .height(190.dp)
-                    .bounceIn()
-                    .breathing(),
-            )
+            when {
+                state.loading -> MascotLoop(MascotState.LOADING, fallback = R.drawable.sniff_sniffing)
+                state.problem != null -> MascotLoop(MascotState.ERROR, fallback = R.drawable.sniff_tilt)
+                else -> MascotLoop(MascotState.IDLE, fallback = R.drawable.sniff_nose_up)
+            }
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

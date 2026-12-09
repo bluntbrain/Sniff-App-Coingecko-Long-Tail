@@ -1,0 +1,47 @@
+package app.sniff.seeker.feel
+
+import app.sniff.seeker.check.Verdict
+
+/** The moods the mascot can be shown in. [key] is the word used in the art file names. */
+enum class MascotState(val key: String) {
+    IDLE("idle"),
+    LOADING("loading"),
+    NORMAL("safe"),
+    CAREFUL("careful"),
+    DANGER("danger"),
+    NO_DATA("nodata"),
+    CONNECTED("connected"),
+    EMPTY("empty"),
+    ERROR("error"),
+}
+
+enum class MascotShow { VIDEO, POSTER, FALLBACK }
+
+/**
+ * Works out which art to show. Files are found by name (res/raw/loop_<key>.mp4 and
+ * drawable-nodpi/poster_<key>.webp), so a mood whose files have not been added yet
+ * simply falls back: loop, then poster, then the older still picture.
+ */
+object MascotAssets {
+    /** Loop file names to try, best first. A dark version wins in dark mode if there is one. */
+    fun loopNames(state: MascotState, dark: Boolean): List<String> = names("loop", state, dark)
+
+    fun posterNames(state: MascotState, dark: Boolean): List<String> = names("poster", state, dark)
+
+    private fun names(kind: String, state: MascotState, dark: Boolean): List<String> =
+        listOfNotNull("${kind}_${state.key}_dark".takeIf { dark }, "${kind}_${state.key}")
+
+    fun forVerdict(verdict: Verdict, enoughData: Boolean): MascotState = when {
+        !enoughData -> MascotState.NO_DATA
+        verdict == Verdict.SAFE -> MascotState.NORMAL
+        verdict == Verdict.CAREFUL -> MascotState.CAREFUL
+        else -> MascotState.DANGER
+    }
+
+    /** With animations removed on the phone, a loop is never played: the poster stands in. */
+    fun show(hasLoop: Boolean, hasPoster: Boolean, motionAllowed: Boolean): MascotShow = when {
+        hasLoop && motionAllowed -> MascotShow.VIDEO
+        hasPoster -> MascotShow.POSTER
+        else -> MascotShow.FALLBACK
+    }
+}
