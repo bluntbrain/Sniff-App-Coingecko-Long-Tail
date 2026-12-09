@@ -10,13 +10,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,17 +28,20 @@ import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 
 class MainActivity : ComponentActivity() {
+    private val checkViewModel: CheckViewModel by viewModels()
+    private var showWallet by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Only on a fresh start: after a rotation the same share must not run again.
+        if (savedInstanceState == null) handleShare(intent)
 
         setContent {
             SniffTheme {
                 val walletViewModel: MainViewModel = viewModel()
-                val checkViewModel: CheckViewModel = viewModel()
                 val wallet by walletViewModel.uiState.collectAsStateWithLifecycle()
                 val check by checkViewModel.state.collectAsStateWithLifecycle()
-                var showWallet by rememberSaveable { mutableStateOf(false) }
                 val report = check.report
 
                 Scaffold(
@@ -79,7 +82,7 @@ class MainActivity : ComponentActivity() {
                             state = check,
                             walletAddress = wallet.address,
                             onInputChange = checkViewModel::onInputChange,
-                            onPaste = { clipboardText()?.let(checkViewModel::onInputChange) },
+                            onPaste = { clipboardText()?.let(checkViewModel::onPaste) },
                             onCheck = checkViewModel::check,
                             onOpenWallet = { showWallet = true },
                             onOpenAttribution = ::openCoinGecko,
@@ -89,6 +92,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    /** Text shared to Sniff from another app: find the address in it and check it. */
+    private fun handleShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
+        showWallet = false
+        checkViewModel.checkShared(intent.getStringExtra(Intent.EXTRA_TEXT))
     }
 
     private fun clipboardText(): String? {

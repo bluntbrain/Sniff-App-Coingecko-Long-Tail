@@ -2,8 +2,10 @@ package app.sniff.seeker
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sniff.seeker.check.AddressFinder
 import app.sniff.seeker.check.Alternative
 import app.sniff.seeker.check.AlternativesFinder
+import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.CheckOutcome
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.check.HttpProxyClient
@@ -73,6 +75,23 @@ class CheckViewModel : ViewModel() {
         _state.update { CheckUiState(input = address) }
         check()
     }
+
+    /**
+     * Checks text that came from outside the app: shared from another app or read from a
+     * QR code. It may be a bare address or a link with an address in it.
+     */
+    fun checkShared(text: String?) {
+        val address = text?.let(AddressFinder::find)
+        if (address != null) {
+            checkAddress(address)
+        } else {
+            job?.cancel()
+            _state.update { CheckUiState(problem = CheckMessages.nothingShared()) }
+        }
+    }
+
+    /** Puts pasted text in the box. A pasted link is cut down to the address inside it. */
+    fun onPaste(text: String) = onInputChange(AddressFinder.find(text) ?: text)
 
     /** Leaves the result screen and gets ready for the next address. */
     fun closeReport() {

@@ -8,7 +8,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
-enum class CheckProblemKind { BAD_ADDRESS, NOT_FOUND, RATE_LIMITED, OFFLINE, SERVER }
+enum class CheckProblemKind { NOTHING_SHARED, BAD_ADDRESS, NOT_FOUND, RATE_LIMITED, OFFLINE, SERVER }
 
 data class CheckProblem(val kind: CheckProblemKind, val title: String, val body: String)
 
@@ -85,6 +85,12 @@ object CheckMessages {
         CheckProblemKind.BAD_ADDRESS,
         "That doesn't look like a token address",
         "A Solana token address is 32 to 44 letters and numbers. Copy it again and paste the whole thing.",
+    )
+
+    fun nothingShared() = CheckProblem(
+        CheckProblemKind.NOTHING_SHARED,
+        "Sniff couldn't find a token address in that",
+        "Share or scan something that contains a Solana token address, or paste the address here.",
     )
 
     fun notFound() = CheckProblem(

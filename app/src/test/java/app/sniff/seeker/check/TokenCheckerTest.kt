@@ -172,7 +172,7 @@ class TokenCheckerTest {
     fun `every problem has friendly copy`() {
         val all = listOf(
             CheckMessages.badAddress(), CheckMessages.notFound(), CheckMessages.rateLimited(),
-            CheckMessages.offline(), CheckMessages.server(),
+            CheckMessages.offline(), CheckMessages.server(), CheckMessages.nothingShared(),
         )
         assertEquals(CheckProblemKind.entries.toSet(), all.map { it.kind }.toSet())
         for (p in all) {
