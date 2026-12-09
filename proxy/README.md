@@ -44,6 +44,7 @@ All are `GET` and forward to `https://pro-api.coingecko.com/api/v3`. Anything el
 | `/api/onchain/networks/solana/pools/{pool}/trades` | 60s |
 | `/api/onchain/networks/solana/trending_pools` | 60s |
 | `/api/onchain/search/pools` (always searches Solana) | 60s |
+| `/api/onchain/pools/megafilter` (always Solana) | 60s |
 
 - `{address}` and `{pool}` must be base58, 32 to 44 characters.
 - `{timeframe}` must be `day`, `hour` or `minute`.

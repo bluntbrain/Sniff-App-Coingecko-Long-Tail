@@ -57,6 +57,7 @@ test('every allow-listed route forwards to CoinGecko with the key header', async
     `${S}/pools/${POOL}/trades`,
     `${S}/trending_pools`,
     '/onchain/search/pools',
+    '/onchain/pools/megafilter',
   ];
   for (const p of paths) {
     calls = [];
@@ -121,6 +122,13 @@ test('only allow-listed query params are forwarded', async () => {
   calls = [];
   await req('/api/onchain/search/pools', { query: { query: 'bonk', network: 'eth' } });
   assert.equal(new URL(calls[0].url).searchParams.get('network'), 'solana');
+
+  calls = [];
+  await req('/api/onchain/pools/megafilter', { query: { networks: 'eth', reserve_in_usd_min: '50000', nope: '1' } });
+  const mega = new URL(calls[0].url);
+  assert.equal(mega.searchParams.get('networks'), 'solana');
+  assert.equal(mega.searchParams.get('reserve_in_usd_min'), '50000');
+  assert.equal(mega.searchParams.get('nope'), null);
 });
 
 test('cache headers: 60s for token data, 1 hour for OHLCV, and memory cache hits', async () => {

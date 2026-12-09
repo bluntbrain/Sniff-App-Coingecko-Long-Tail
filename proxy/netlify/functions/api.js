@@ -37,6 +37,23 @@ const ROUTES = [
   { path: `${SOL}/pools/:pool`, ttl: TTL_TOKEN, query: ['include', 'include_volume_breakdown', 'include_composition'] },
   { path: `${SOL}/trending_pools`, ttl: TTL_TOKEN, query: ['include', 'page', 'duration'] },
   { path: '/onchain/search/pools', ttl: TTL_TOKEN, query: ['query', 'include', 'page'], fixed: { network: 'solana' } },
+  {
+    // Filtered pool search, used to find liquid, established tokens. Always Solana.
+    path: '/onchain/pools/megafilter',
+    ttl: TTL_TOKEN,
+    query: [
+      'page', 'sort', 'include', 'dexes', 'checks', 'include_unknown_honeypot_tokens',
+      'reserve_in_usd_min', 'reserve_in_usd_max',
+      'h24_volume_usd_min', 'h24_volume_usd_max',
+      'fdv_usd_min', 'fdv_usd_max',
+      'pool_created_hour_min', 'pool_created_hour_max',
+      'tx_count_min', 'tx_count_max', 'tx_count_duration',
+      'price_change_percentage_min', 'price_change_percentage_max', 'price_change_percentage_duration',
+      'holder_count_min', 'holder_count_max',
+      'top_10_holders_percentage_min', 'top_10_holders_percentage_max',
+    ],
+    fixed: { networks: 'solana' },
+  },
 ].map((r) => ({ ...r, parts: r.path.split('/').filter(Boolean) }));
 
 const VERDICTS = {
