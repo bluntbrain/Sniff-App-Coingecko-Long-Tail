@@ -96,7 +96,7 @@ The Android project is the Solana Mobile Kotlin template, renamed to Sniff. Toda
 
 What to install, how to run it on a Seeker or an emulator, and where keys go: see [docs/SETUP.md](docs/SETUP.md).
 
-**Not built yet.** The build was not run in the cloud environment this was set up in, because it blocks `dl.google.com`, which the Android SDK and the Android Gradle Plugin are downloaded from. The first build must be run locally with Android Studio.
+**Build verified.** `./gradlew assembleDebug` builds a debug APK (about 12 MB) with the Sniff name and puppy icon. It has not been run on a device yet.
 
 ## Repo layout
 
