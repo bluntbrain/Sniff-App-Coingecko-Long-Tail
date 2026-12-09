@@ -10,7 +10,7 @@ Sniff is a Share to Check app for Solana tokens. You see a token in a post, tap 
 
 It is being built for the CoinGecko Long Tail hackathon.
 
-> **Status:** design is done, the app logic is not built yet. Every token, number and post in the screens below is sample data.
+> **Status:** design is done and the Android project is set up from the Solana Mobile template. The app logic is not built yet. Every token, number and post in the screens below is sample data.
 
 ## The problem
 
@@ -86,10 +86,29 @@ Headlines are set in Fredoka and body text in Nunito, both under the Open Font L
 - Mobile Wallet Adapter for the Buy via wallet step.
 - An Android share target, so Sniff shows up in the share sheet of any app.
 
+## Run the app
+
+The Android project is the Solana Mobile Kotlin template, renamed to Sniff. Today it shows the template's wallet connect screen, not the Sniff screens.
+
+```bash
+./gradlew assembleDebug
+```
+
+What to install, how to run it on a Seeker or an emulator, and where keys go: see [docs/SETUP.md](docs/SETUP.md).
+
+**Not built yet.** The build was not run in the cloud environment this was set up in, because it blocks `dl.google.com`, which the Android SDK and the Android Gradle Plugin are downloaded from. The first build must be run locally with Android Studio.
+
 ## Repo layout
 
 ```
 README.md
+NOTICE                credits for the template and fonts
+settings.gradle.kts   Android project (Gradle) at the repo root
+build.gradle.kts
+gradle/  gradlew
+app/                  the Android app module, package app.sniff.seeker
+docs/SETUP.md         what you need to build and run
+licenses/             Apache-2.0 text for the template
 design/
   index.html          all nine screens side by side
   01 to 09 *.html     one file per screen, light and dark
@@ -101,6 +120,10 @@ design/
   directions/         the two palette studies we chose between
   old/                the first design pass, kept for reference
 ```
+
+## Credits
+
+The Android project was started from the Solana Mobile [kotlin-compose-minimal](https://templates.solanamobile.com/templates/mobile/kotlin-compose-minimal) template, which is licensed under Apache-2.0. Details are in [NOTICE](NOTICE).
 
 ## A small promise
 
