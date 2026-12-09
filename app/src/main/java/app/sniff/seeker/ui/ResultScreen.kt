@@ -246,6 +246,7 @@ private fun HoldersCard(facts: TokenFacts) {
         }
         if (top10 != null) {
             val accent = when {
+                VerdictRules.isBigListed(facts) -> colors.muted
                 top10 >= VerdictRules.TOP10_DANGER_PCT -> colors.danger
                 top10 >= VerdictRules.TOP10_CAREFUL_PCT -> colors.careful
                 else -> colors.safe
@@ -254,6 +255,14 @@ private fun HoldersCard(facts: TokenFacts) {
             Text("held by the 10 biggest wallets", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             Spacer(Modifier.height(10.dp))
             ShareBar(fraction = (top10 / 100.0).toFloat(), fill = accent)
+            if (top10 >= VerdictRules.TOP10_CAREFUL_PCT && VerdictRules.isBigListed(facts)) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    VerdictRules.BIG_LISTED_HOLDERS_NOTE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted,
+                )
+            }
         }
         facts.holderCount?.let {
             Spacer(Modifier.height(10.dp))

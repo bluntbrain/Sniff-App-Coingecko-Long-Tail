@@ -24,6 +24,19 @@ object VerdictRules {
     const val TOP10_CAREFUL_PCT = 50.0
     const val TOP10_DANGER_PCT = 80.0
 
+    /**
+     * A token that CoinGecko lists and that has at least this much in its pools is not
+     * marked down for top-10 concentration: its biggest wallets are usually trading pools
+     * and exchanges, not a few people.
+     */
+    const val BIG_LISTED_LIQUIDITY_USD = 250_000.0
+    const val BIG_LISTED_HOLDERS_NOTE =
+        "Top wallets on a big listed token usually include pool and exchange wallets, so concentration is less meaningful here."
+
+    /** True when the holders rule is relaxed for this token. */
+    fun isBigListed(facts: TokenFacts): Boolean =
+        facts.listedOnCoinGecko == true && (facts.liquidityUsd ?: 0.0) >= BIG_LISTED_LIQUIDITY_USD
+
     const val QUOTE_SIDE_NOTE =
         "This token is only the second coin in the pools we found, so the pool numbers here are a rough guide."
 
@@ -93,6 +106,8 @@ object VerdictRules {
             ?: return Reason(ReasonTone.UNKNOWN, "Not enough data on who holds it.")
         val share = "The 10 biggest wallets hold about ${Math.round(pct)}% of it."
         return when {
+            pct >= TOP10_CAREFUL_PCT && isBigListed(facts) ->
+                Reason(ReasonTone.NEUTRAL, "$share On a big listed token these are often pool and exchange wallets.")
             pct >= TOP10_DANGER_PCT -> Reason(ReasonTone.BAD, "$share A few wallets could crash the price by selling.")
             pct >= TOP10_CAREFUL_PCT -> Reason(ReasonTone.WARN, "$share That's a lot in few hands.")
             else -> Reason(ReasonTone.GOOD, "$share It's fairly spread out.")

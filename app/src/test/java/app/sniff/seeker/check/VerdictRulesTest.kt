@@ -8,6 +8,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VerdictRulesTest {
+    private val holdersNow = Instant.parse("2026-12-09T18:30:00Z")
+
+    private fun held(top10: Double, listed: Boolean?, liquidity: Double) = TokenFacts(
+        address = "So11111111111111111111111111111111111111112",
+        listedOnCoinGecko = listed,
+        liquidityUsd = liquidity,
+        volume24hUsd = 500_000.0,
+        poolCount = 3,
+        oldestPoolCreatedAt = holdersNow.minusSeconds(400L * 86_400),
+        top10HolderPct = top10,
+    )
+
+    @Test
+    fun `a big listed token is not marked down for top 10 concentration`() {
+        // Wrapped SOL's real numbers on 9 December 2026: about 60% in the top 10 wallets.
+        val sol = VerdictRules.judge(held(60.0, listed = true, liquidity = 16_100_000_000.0), holdersNow)
+        assertEquals(Verdict.SAFE, sol.verdict)
+        val reason = sol.reasons.first { it.text.contains("10 biggest wallets") }
+        assertEquals(ReasonTone.NEUTRAL, reason.tone)
+        assertTrue(reason.text.contains("pool and exchange wallets"))
+        // Even above the danger line, and right at the liquidity threshold.
+        assertEquals(Verdict.SAFE, VerdictRules.judge(held(92.0, true, VerdictRules.BIG_LISTED_LIQUIDITY_USD), holdersNow).verdict)
+        assertEquals(250_000.0, VerdictRules.BIG_LISTED_LIQUIDITY_USD, 0.0)
+    }
+
+    @Test
+    fun `the holders rule stays strict for unlisted or small tokens`() {
+        // A small unlisted token with 60% in the top 10.
+        val small = VerdictRules.judge(held(60.0, listed = false, liquidity = 80_000.0), holdersNow)
+        assertEquals(Verdict.CAREFUL, small.verdict)
+        assertEquals(ReasonTone.WARN, small.reasons.first { it.text.contains("10 biggest wallets") }.tone)
+        // Unlisted but liquid, listing unknown, and listed but just under the threshold.
+        assertEquals(Verdict.CAREFUL, VerdictRules.judge(held(60.0, false, 5_000_000.0), holdersNow).verdict)
+        assertEquals(Verdict.CAREFUL, VerdictRules.judge(held(60.0, null, 5_000_000.0), holdersNow).verdict)
+        assertEquals(Verdict.CAREFUL, VerdictRules.judge(held(60.0, true, 249_999.0), holdersNow).verdict)
+        assertEquals(Verdict.DANGER, VerdictRules.judge(held(85.0, false, 5_000_000.0), holdersNow).verdict)
+        assertEquals(Verdict.DANGER, VerdictRules.judge(held(85.0, true, 100_000.0), holdersNow).verdict)
+    }
+
+    @Test
+    fun `being big and listed never hides other warnings`() {
+        val falling = held(60.0, true, 5_000_000.0).copy(priceChange24hPct = -85.0)
+        assertEquals(Verdict.DANGER, VerdictRules.judge(falling, holdersNow).verdict)
+        val spread = VerdictRules.judge(held(30.0, true, 5_000_000.0), holdersNow)
+        assertEquals(ReasonTone.GOOD, spread.reasons.first { it.text.contains("10 biggest wallets") }.tone)
+    }
+
     private val now = Instant.parse("2026-12-09T12:00:00Z")
     private fun daysAgo(days: Long) = now.minus(Duration.ofDays(days))
 
@@ -41,10 +88,12 @@ class VerdictRulesTest {
 
     @Test
     fun `holder concentration thresholds`() {
-        assertEquals(Verdict.SAFE, judge(healthy.copy(top10HolderPct = 49.9)).verdict)
-        assertEquals(Verdict.CAREFUL, judge(healthy.copy(top10HolderPct = 50.0)).verdict)
-        assertEquals(Verdict.CAREFUL, judge(healthy.copy(top10HolderPct = 79.9)).verdict)
-        val whale = judge(healthy.copy(top10HolderPct = 92.4))
+        // Unlisted, so the strict rule applies.
+        val unlisted = healthy.copy(listedOnCoinGecko = false)
+        assertEquals(Verdict.SAFE, judge(unlisted.copy(top10HolderPct = 49.9)).verdict)
+        assertEquals(Verdict.CAREFUL, judge(unlisted.copy(top10HolderPct = 50.0)).verdict)
+        assertEquals(Verdict.CAREFUL, judge(unlisted.copy(top10HolderPct = 79.9)).verdict)
+        val whale = judge(unlisted.copy(top10HolderPct = 92.4))
         assertEquals(Verdict.DANGER, whale.verdict)
         assertTrue(whale.reasons.first().text.contains("about 92%"))
     }
