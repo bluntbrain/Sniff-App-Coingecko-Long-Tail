@@ -72,12 +72,15 @@ class TokenCheckerTest {
     private fun report(outcome: CheckOutcome) = (outcome as CheckOutcome.Found).report
 
     @Test
-    fun `a healthy token comes back safe, using only the three proxy routes`() {
+    fun `a healthy token comes back safe, using only the four proxy routes`() {
         val report = report(check("  ${Fixtures.ADDRESS}\n"))
         assertEquals(Verdict.SAFE, report.verdict)
         assertEquals("Bonk", report.facts.name)
-        assertEquals(setOf("GET $base", "GET $base/info", "GET $base/pools"), requests.toSet())
-        assertEquals(3, requests.size)
+        assertEquals(
+            setOf("GET $base", "GET $base/info", "GET $base/pools", "GET $base/top_holders"),
+            requests.toSet(),
+        )
+        assertEquals(4, requests.size)
     }
 
     @Test

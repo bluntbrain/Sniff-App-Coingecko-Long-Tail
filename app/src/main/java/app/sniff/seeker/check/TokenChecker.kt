@@ -34,14 +34,14 @@ class TokenChecker(
         if (!SolanaAddress.isValid(address)) return CheckOutcome.Failed(CheckMessages.badAddress())
 
         val base = "/api/onchain/networks/solana/tokens/$address"
-        val (info, token, pools) = coroutineScope {
-            val info = async { fetch("$base/info") }
-            val token = async { fetch(base) }
-            val pools = async { fetch("$base/pools") }
-            Triple(info.await(), token.await(), pools.await())
+        val fetched = coroutineScope {
+            listOf("$base/info", base, "$base/pools", "$base/top_holders")
+                .map { path -> async { fetch(path) } }
+                .map { it.await() }
         }
+        val (info, token, pools, holders) = fetched
 
-        val all = listOf(info, token, pools)
+        val all = fetched
         val main = listOf(info, token)
         val infoPart = info.okBody()?.let(TokenParser::parseToken)
         val tokenPart = token.okBody()?.let(TokenParser::parseToken)
@@ -59,7 +59,9 @@ class TokenChecker(
         }
 
         val poolsPart = pools.okBody()?.let { TokenParser.parsePools(it, address) }
-        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart)
+        // Holder data is optional: CoinGecko does not have it for every token.
+        val holdersPart = holders.okBody()?.let(TokenParser::parseHolders)
+        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart)
         return CheckOutcome.Found(VerdictRules.judge(facts, now()))
     }
 

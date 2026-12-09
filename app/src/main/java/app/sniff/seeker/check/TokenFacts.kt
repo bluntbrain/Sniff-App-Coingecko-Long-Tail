@@ -23,6 +23,20 @@ data class TokenFacts(
     val priceChange24hPct: Double? = null,
     /** True when the token was only the second coin in every pool we were shown. */
     val poolsAreQuoteSideOnly: Boolean = false,
+    /** Share of the supply held by the 10 biggest wallets, in percent. */
+    val top10HolderPct: Double? = null,
+    /** How many wallets hold the token. */
+    val holderCount: Long? = null,
+    /** The biggest wallets, largest first. Empty when the holder list was not available. */
+    val topHolders: List<Holder> = emptyList(),
+)
+
+data class Holder(
+    val rank: Int,
+    val address: String,
+    /** A name CoinGecko gives some wallets, for example an exchange. Often missing. */
+    val label: String?,
+    val percentage: Double,
 )
 
 enum class Verdict { SAFE, CAREFUL, DANGER }

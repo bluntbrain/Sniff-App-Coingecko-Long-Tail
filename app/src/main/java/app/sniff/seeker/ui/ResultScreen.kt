@@ -2,6 +2,7 @@ package app.sniff.seeker.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -147,6 +149,8 @@ fun ResultScreen(
                 }
             }
 
+            HoldersCard(facts)
+
             Text(
                 text = "Sniff checks a few basics from market data. It can't promise any token is safe.",
                 style = MaterialTheme.typography.bodySmall,
@@ -158,6 +162,95 @@ fun ResultScreen(
             Attribution(onOpenAttribution)
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+private fun HoldersCard(facts: TokenFacts) {
+    val colors = Biscuit.colors
+    StickerCard {
+        Text(
+            "Who holds it",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.text,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(10.dp))
+        val top10 = facts.top10HolderPct
+        if (top10 == null && facts.topHolders.isEmpty()) {
+            Text(
+                "Holder data isn't available for this token.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.muted,
+            )
+            return@StickerCard
+        }
+        if (top10 != null) {
+            val accent = when {
+                top10 >= VerdictRules.TOP10_DANGER_PCT -> colors.danger
+                top10 >= VerdictRules.TOP10_CAREFUL_PCT -> colors.careful
+                else -> colors.safe
+            }
+            Text("${Math.round(top10)}%", style = MaterialTheme.typography.displaySmall, color = colors.text)
+            Text("held by the 10 biggest wallets", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+            Spacer(Modifier.height(10.dp))
+            ShareBar(fraction = (top10 / 100.0).toFloat(), fill = accent)
+        }
+        facts.holderCount?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "${VerdictRules.count(it)} wallets hold this token.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.text,
+            )
+        }
+        if (facts.topHolders.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                facts.topHolders.take(3).forEachIndexed { index, holder ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${index + 1}. ${holder.label ?: WalletMessages.shortAddress(holder.address)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${VerdictRules.percent(holder.percentage)}%",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.text,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Big wallets can be exchanges or trading pools, not only people.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShareBar(fraction: Float, fill: Color) {
+    val colors = Biscuit.colors
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(16.dp)
+            .clip(shape)
+            .background(colors.surface2)
+            .border(2.dp, colors.outline, shape),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                .height(16.dp)
+                .background(fill),
+        )
     }
 }
 

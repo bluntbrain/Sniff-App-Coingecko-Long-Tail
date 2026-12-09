@@ -21,6 +21,8 @@ object VerdictRules {
     const val VOLUME_CAREFUL_USD = 1_000.0
     const val DROP_CAREFUL_PCT = -50.0
     const val DROP_DANGER_PCT = -80.0
+    const val TOP10_CAREFUL_PCT = 50.0
+    const val TOP10_DANGER_PCT = 80.0
 
     const val QUOTE_SIDE_NOTE =
         "This token is only the second coin in the pools we found, so the pool numbers here are a rough guide."
@@ -34,6 +36,7 @@ object VerdictRules {
         val all = listOfNotNull(
             liquidity,
             age,
+            holdersReason(facts),
             volumeReason(facts),
             priceDropReason(facts),
             listingReason(facts),
@@ -81,6 +84,21 @@ object VerdictRules {
         }
     }
 
+    /**
+     * How much of the supply the 10 biggest wallets hold. The list can include pool and
+     * exchange wallets, so the wording says "wallets", not "people".
+     */
+    private fun holdersReason(facts: TokenFacts): Reason {
+        val pct = facts.top10HolderPct
+            ?: return Reason(ReasonTone.UNKNOWN, "Not enough data on who holds it.")
+        val share = "The 10 biggest wallets hold about ${Math.round(pct)}% of it."
+        return when {
+            pct >= TOP10_DANGER_PCT -> Reason(ReasonTone.BAD, "$share A few wallets could crash the price by selling.")
+            pct >= TOP10_CAREFUL_PCT -> Reason(ReasonTone.WARN, "$share That's a lot in few hands.")
+            else -> Reason(ReasonTone.GOOD, "$share It's fairly spread out.")
+        }
+    }
+
     private fun volumeReason(facts: TokenFacts): Reason {
         val usd = facts.volume24hUsd
         return when {
@@ -116,6 +134,16 @@ object VerdictRules {
         amount < 1_000_000_000 -> "$" + compact(amount / 1_000_000) + "M"
         else -> "$" + compact(amount / 1_000_000_000) + "B"
     }
+
+    /** "1.0M", "15.4K", "812". */
+    fun count(n: Long): String = when {
+        n < 1_000 -> n.toString()
+        n < 1_000_000 -> compact(n / 1_000.0) + "K"
+        else -> compact(n / 1_000_000.0) + "M"
+    }
+
+    /** "10.6", "9", "0.4". */
+    fun percent(pct: Double): String = compact(pct)
 
     private fun compact(value: Double): String =
         String.format(Locale.US, "%.1f", value).removeSuffix(".0")

@@ -21,6 +21,7 @@ class VerdictRulesTest {
         poolCount = 2,
         oldestPoolCreatedAt = daysAgo(900),
         priceChange24hPct = -3.0,
+        top10HolderPct = 41.0,
     )
 
     private fun judge(facts: TokenFacts) = VerdictRules.judge(facts, now)
@@ -35,7 +36,24 @@ class VerdictRulesTest {
         assertEquals(4, report.reasons.size)
         assertTrue(report.tones().all { it == ReasonTone.GOOD })
         assertTrue(report.text().contains("$4.2M"))
-        assertTrue(report.text().contains("CoinGecko lists this token."))
+        assertTrue(report.text().contains("The 10 biggest wallets hold about 41% of it."))
+    }
+
+    @Test
+    fun `holder concentration thresholds`() {
+        assertEquals(Verdict.SAFE, judge(healthy.copy(top10HolderPct = 49.9)).verdict)
+        assertEquals(Verdict.CAREFUL, judge(healthy.copy(top10HolderPct = 50.0)).verdict)
+        assertEquals(Verdict.CAREFUL, judge(healthy.copy(top10HolderPct = 79.9)).verdict)
+        val whale = judge(healthy.copy(top10HolderPct = 92.4))
+        assertEquals(Verdict.DANGER, whale.verdict)
+        assertTrue(whale.reasons.first().text.contains("about 92%"))
+    }
+
+    @Test
+    fun `missing holder data is shown but does not block a safe verdict`() {
+        val report = judge(healthy.copy(top10HolderPct = null))
+        assertEquals(Verdict.SAFE, report.verdict)
+        assertEquals("Not enough data on who holds it.", report.reasons.first().text)
     }
 
     @Test
@@ -88,7 +106,7 @@ class VerdictRulesTest {
 
     @Test
     fun `not being listed is a note and does not change the verdict`() {
-        val report = judge(healthy.copy(listedOnCoinGecko = false))
+        val report = judge(healthy.copy(listedOnCoinGecko = false, top10HolderPct = null, volume24hUsd = null))
         assertEquals(Verdict.SAFE, report.verdict)
         assertTrue(report.tones().contains(ReasonTone.NEUTRAL))
         assertTrue(report.text().contains("doesn't list"))
@@ -97,6 +115,7 @@ class VerdictRulesTest {
     @Test
     fun `unknown listing is never mentioned`() {
         assertFalse(judge(healthy.copy(listedOnCoinGecko = null)).text().contains("CoinGecko"))
+        assertEquals(4, judge(healthy.copy(listedOnCoinGecko = null)).reasons.size)
     }
 
     @Test
@@ -104,7 +123,7 @@ class VerdictRulesTest {
         val nothing = judge(TokenFacts(address = Fixtures.ADDRESS, name = "Mystery"))
         assertEquals(Verdict.CAREFUL, nothing.verdict)
         assertFalse(nothing.enoughData)
-        assertEquals(3, nothing.reasons.size)
+        assertEquals(4, nothing.reasons.size)
         assertTrue(nothing.tones().all { it == ReasonTone.UNKNOWN })
         assertTrue(nothing.reasons.all { it.text.startsWith("Not enough data") })
 
@@ -144,6 +163,7 @@ class VerdictRulesTest {
         assertEquals(Verdict.DANGER, report.verdict)
         assertEquals(4, report.reasons.size)
         assertEquals(listOf(ReasonTone.BAD, ReasonTone.BAD, ReasonTone.BAD, ReasonTone.WARN), report.tones())
+        assertFalse(report.text().contains("biggest wallets"))
         for (facts in listOf(healthy, TokenFacts(Fixtures.ADDRESS), healthy.copy(listedOnCoinGecko = null))) {
             assertTrue(judge(facts).reasons.size in VerdictRules.MIN_REASONS..VerdictRules.MAX_REASONS)
         }

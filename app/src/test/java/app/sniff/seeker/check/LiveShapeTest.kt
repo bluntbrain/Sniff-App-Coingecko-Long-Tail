@@ -153,7 +153,7 @@ class LiveShapeTest {
         val report = VerdictRules.judge(facts, now)
         assertEquals(Verdict.CAREFUL, report.verdict)
         assertFalse(report.enoughData)
-        assertEquals(3, report.reasons.count { it.text.startsWith("Not enough data") })
+        assertEquals(4, report.reasons.count { it.text.startsWith("Not enough data") })
     }
 
     @Test

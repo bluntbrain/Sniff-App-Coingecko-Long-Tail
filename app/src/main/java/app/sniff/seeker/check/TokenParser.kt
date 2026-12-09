@@ -19,6 +19,15 @@ object TokenParser {
         val listedOnCoinGecko: Boolean?,
         val liquidityUsd: Double?,
         val volume24hUsd: Double?,
+        /** Only in the info response. */
+        val holderCount: Long? = null,
+        val top10HolderPct: Double? = null,
+    )
+
+    data class HoldersPart(
+        val holders: List<Holder>,
+        /** Sum of the 10 biggest wallets. Null if fewer than 10 were listed. */
+        val top10Pct: Double?,
     )
 
     data class PoolsPart(
@@ -47,6 +56,30 @@ object TokenParser {
             },
             liquidityUsd = money(attrs, "total_reserve_in_usd"),
             volume24hUsd = attrs.optJSONObject("volume_usd")?.let { money(it, "h24") },
+            holderCount = attrs.optJSONObject("holders")?.let { number(it, "count") }?.takeIf { it >= 0 }?.toLong(),
+            top10HolderPct = attrs.optJSONObject("holders")
+                ?.optJSONObject("distribution_percentage")
+                ?.let { percent(it, "top_10") },
+        )
+    }
+
+    /** Reads `/tokens/{address}/top_holders`. Null if the body is unusable or lists nobody. */
+    fun parseHolders(body: String): HoldersPart? {
+        val list = try {
+            attributes(body)?.optJSONArray("holders") ?: return null
+        } catch (e: JSONException) {
+            return null
+        }
+        val holders = (0 until list.length()).mapNotNull { i ->
+            val item = list.optJSONObject(i) ?: return@mapNotNull null
+            val address = text(item, "address") ?: return@mapNotNull null
+            val pct = percent(item, "percentage") ?: return@mapNotNull null
+            Holder(rank = item.optInt("rank", i + 1), address = address, label = text(item, "label"), percentage = pct)
+        }.sortedByDescending { it.percentage }
+        if (holders.isEmpty()) return null
+        return HoldersPart(
+            holders = holders,
+            top10Pct = holders.takeIf { it.size >= 10 }?.take(10)?.sumOf { it.percentage }?.coerceAtMost(100.0),
         )
     }
 
@@ -89,7 +122,13 @@ object TokenParser {
             ?.let { text(it, "id") }
 
     /** Puts the pieces together. The token's own totals win over sums of the pools we saw. */
-    fun facts(address: String, info: TokenPart?, token: TokenPart?, pools: PoolsPart?) = TokenFacts(
+    fun facts(
+        address: String,
+        info: TokenPart?,
+        token: TokenPart?,
+        pools: PoolsPart?,
+        holders: HoldersPart? = null,
+    ) = TokenFacts(
         address = address,
         name = info?.name ?: token?.name,
         symbol = info?.symbol ?: token?.symbol,
@@ -100,6 +139,9 @@ object TokenParser {
         oldestPoolCreatedAt = pools?.oldestPoolCreatedAt,
         priceChange24hPct = pools?.topPoolPriceChange24hPct,
         poolsAreQuoteSideOnly = pools?.quoteSideOnly == true,
+        top10HolderPct = holders?.top10Pct ?: info?.top10HolderPct,
+        holderCount = info?.holderCount,
+        topHolders = holders?.holders.orEmpty().take(5),
     )
 
     private fun attributes(body: String): JSONObject? = try {
@@ -122,6 +164,8 @@ object TokenParser {
     }
 
     private fun money(obj: JSONObject, key: String): Double? = number(obj, key)?.takeIf { it >= 0 }
+
+    private fun percent(obj: JSONObject, key: String): Double? = number(obj, key)?.takeIf { it in 0.0..100.0 }
 
     private fun instant(obj: JSONObject, key: String): Instant? {
         val raw = text(obj, key) ?: return null

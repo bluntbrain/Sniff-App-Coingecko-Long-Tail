@@ -1,0 +1,89 @@
+package app.sniff.seeker.check
+
+import java.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Real responses saved from the live proxy on 9 December 2026 (src/test/resources/live).
+ * Lists were cut short to keep the files small. Nothing else was changed.
+ */
+class LiveFixtureTest {
+    private val bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+    private val now = Instant.parse("2026-12-09T18:30:00Z")
+
+    private fun live(name: String): String =
+        checkNotNull(javaClass.getResourceAsStream("/live/$name")) { "missing fixture $name" }
+            .bufferedReader().use { it.readText() }
+
+    @Test
+    fun `real top holders response parses`() {
+        val part = TokenParser.parseHolders(live("bonk-top-holders.json"))!!
+        assertEquals(10, part.holders.size)
+        assertEquals(1, part.holders.first().rank)
+        assertEquals("51yZyDSnec4xnUv7XLRVYcDyV4x3wUtzrDcRaYbmQU5j", part.holders.first().address)
+        assertEquals(10.6207, part.holders.first().percentage, 0.0001)
+        assertNull(part.holders.first().label)
+        assertEquals("Wallet 3", part.holders[1].label)
+        assertEquals(40.96, part.top10Pct!!, 0.01)
+    }
+
+    @Test
+    fun `real info response gives holder count and the same top 10 share`() {
+        val info = TokenParser.parseToken(live("bonk-info.json"))!!
+        assertEquals("Bonk", info.name)
+        assertEquals(true, info.listedOnCoinGecko)
+        assertEquals(1_015_392L, info.holderCount)
+        assertEquals(40.9634, info.top10HolderPct!!, 0.0001)
+    }
+
+    @Test
+    fun `real token and pools responses parse`() {
+        val token = TokenParser.parseToken(live("bonk-token.json"))!!
+        assertNotNull(token.liquidityUsd)
+        assertNotNull(token.volume24hUsd)
+        val pools = TokenParser.parsePools(live("bonk-pools.json"), bonk)!!
+        assertFalse(pools.quoteSideOnly)
+        assertNotNull(pools.oldestPoolCreatedAt)
+        assertNotNull(pools.liquidityUsd)
+    }
+
+    @Test
+    fun `the real Bonk data gives a full report with a holders reason`() {
+        val facts = TokenParser.facts(
+            bonk,
+            TokenParser.parseToken(live("bonk-info.json")),
+            TokenParser.parseToken(live("bonk-token.json")),
+            TokenParser.parsePools(live("bonk-pools.json"), bonk),
+            TokenParser.parseHolders(live("bonk-top-holders.json")),
+        )
+        assertEquals(40.96, facts.top10HolderPct!!, 0.01)
+        assertEquals(5, facts.topHolders.size)
+        val report = VerdictRules.judge(facts, now)
+        assertEquals(Verdict.SAFE, report.verdict)
+        assertTrue(report.reasons.any { it.text.startsWith("The 10 biggest wallets hold about 41%") })
+    }
+
+    @Test
+    fun `holder list problems become not available, never a guess`() {
+        assertNull(TokenParser.parseHolders("""{"error":"upstream_error","upstream_status":404}"""))
+        assertNull(TokenParser.parseHolders("""{"data":{"attributes":{"holders":[]}}}"""))
+        assertNull(TokenParser.parseHolders("not json"))
+        // Fewer than 10 wallets listed: show them, but do not claim a top 10 share.
+        val few = TokenParser.parseHolders(
+            """{"data":{"attributes":{"holders":[
+                {"rank":1,"address":"A","label":null,"percentage":"60.5"},
+                {"rank":2,"address":"B","label":null,"percentage":"bad"},
+                {"rank":3,"address":"C","label":null,"percentage":"140"}]}}}""",
+        )!!
+        assertEquals(1, few.holders.size)
+        assertNull(few.top10Pct)
+        val facts = TokenParser.facts(bonk, null, null, null, few)
+        assertNull(facts.top10HolderPct)
+        assertEquals("Not enough data on who holds it.", VerdictRules.judge(facts, now).reasons.first { it.text.contains("holds") }.text)
+    }
+}

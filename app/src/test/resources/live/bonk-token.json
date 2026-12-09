@@ -1,0 +1,41 @@
+{
+ "data": {
+  "id": "solana_DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  "type": "token",
+  "attributes": {
+   "address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+   "name": "Bonk",
+   "symbol": "Bonk",
+   "decimals": 5,
+   "image_url": "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587",
+   "coingecko_coin_id": "bonk",
+   "total_supply": "8799425825482600527.0",
+   "normalized_total_supply": "87994258254826.0",
+   "price_usd": "0.000001922142807",
+   "fdv_usd": "169137530.550005",
+   "total_reserve_in_usd": "1316364.53897214718087312079161187468185675620864833264064222158768546667951603591566088398640539766736102256677688529329245849396059648534626828",
+   "volume_usd": {
+    "h24": "450079.786178758"
+   },
+   "market_cap_usd": "169137530.728382"
+  },
+  "relationships": {
+   "top_pools": {
+    "data": [
+     {
+      "id": "solana_5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+      "type": "pool"
+     },
+     {
+      "id": "solana_31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777",
+      "type": "pool"
+     },
+     {
+      "id": "solana_AtcGozT6i1GR3wJAjVwRwmt7qbHqZrBUqKs2DcMAKoVe",
+      "type": "pool"
+     }
+    ]
+   }
+  }
+ }
+}
