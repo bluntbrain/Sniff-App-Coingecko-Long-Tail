@@ -12,7 +12,7 @@ Share a post or link with a token address to Sniff, scan a QR code, or paste the
 
 It is being built for the CoinGecko Long Tail hackathon.
 
-> **Status:** the app builds and every feature under "What works today" is in the code with unit tests. It has not been run on a real phone yet. See "Verified, and not" for exactly what has been checked.
+> **Status:** the app builds and every feature under "What works today" is in the code with unit tests. It has passed one automated run on an emulator, and has not been run on a real phone yet. See "Verified, and not" for exactly what has been checked.
 
 ## What works today
 
@@ -49,8 +49,8 @@ What the rules do not check yet: whether the contract can mint or freeze, or any
 | Real data | The parsers are tested against real responses saved from the live proxy (Bonk token, info, pools, top holders, and trending pools) |
 | Live proxy | The app's own check code was run on a computer against the live proxy for Wrapped SOL, Bonk and USDC. `/api/explain` was called by hand and answered |
 | Screens | The home, result and wallet screens were rendered to images on a computer before holders, dip check, alternatives and scan were added. The new cards and the scan screen have not been looked at |
-| Emulator | [`e2e-emulator.yml`](.github/workflows/e2e-emulator.yml) drives the app and a mock wallet on an emulator. One run got through connect and sign in with the mock wallet, then failed before any token check. It has not passed end to end. Details in [docs/SETUP.md](docs/SETUP.md) |
-| Not done | Nothing has been tried on a real phone: not the app, the share sheet, the camera scan or a real wallet app |
+| Emulator | [`e2e-emulator.yml`](.github/workflows/e2e-emulator.yml) passed once on an Android emulator: connect and sign in with Solana Mobile's mock wallet, token checks for Wrapped SOL and Bonk through the live proxy, and share to check. Details and limits in [docs/SETUP.md](docs/SETUP.md) |
+| Not done | Nothing has been tried on a real phone: not the app, the camera scan or a real wallet app. The camera scan has not run on the emulator either |
 | Megafilter | Checked against the live proxy from a computer on 9 December 2026: the app's own finder got three tokens back. A real response is kept as a test fixture |
 
 ## The problem

@@ -63,11 +63,17 @@ Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code i
 
 `.github/workflows/e2e-emulator.yml` runs only when someone presses Run workflow. It builds the app and Solana Mobile's mock wallet, starts an emulator, and `e2e/drive.py` taps through connect, sign in and two token checks against the live proxy, saving screenshots, a screen recording and the log as the `sniff-e2e` artifact.
 
-It has not passed end to end yet. What the runs so far showed:
+Run 4 passed every step (9 December 2026, commit 6447586, API 34 emulator, [run 48387721092](https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/actions/runs/48387721092)). The driver's log shows:
 
-- **Run 2 (9 December 2026, commit 093be8c), on an API 34 emulator:** the app opened, connected to the mock wallet (the wallet showed the Sniff identity), signed the sign-in message and showed "Wallet connected" and "You're signed in". The run then failed while typing the token address: the test's fast typing lost characters, so no token check ran. The screenshots were not uploaded because one file name had a colon in it. Both problems have fixes pushed that have not been run yet.
-- **Run 3 (commit c9cd929):** failed at the first step. The emulator showed "System UI isn't responding" before the mock wallet opened, so nothing about the app was tested. The driver now waits for the emulator to settle and dismisses that dialog.
-- **Not shown by any run:** a token check, share to check, the camera scan, a real wallet app or a real phone.
+- **Wallet.** The app opened, connected to the mock wallet (the wallet showed the Sniff identity), signed the sign-in message, and showed "Wallet connected" and "You're signed in".
+- **Token checks through the live proxy.** Wrapped SOL and Bonk each gave a verdict screen (both Looks normal) with the CoinGecko attribution.
+- **Share to check.** Text with a link holding Bonk's address, sent to the app as a share, opened a verdict screen.
+
+The run saved 17 screenshots, a screen recording and the device log in the `sniff-e2e` artifact. The claims above come from what the driver read on screen. Look at the screenshots before relying on how anything looks.
+
+Earlier runs failed for test-machine reasons (emulator disk space, typing too fast, a "System UI isn't responding" dialog), each fixed in the workflow or driver.
+
+- **Not shown by any run:** the camera scan, alternatives, the explanation sentence, a real wallet app, a real phone, or anything on mainnet beyond signing a message with a throwaway key.
 
 ## Wallet connect and sign in
 
