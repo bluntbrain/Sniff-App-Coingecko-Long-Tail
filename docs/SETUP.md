@@ -66,6 +66,7 @@ Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code i
 It has not passed end to end yet. What the runs so far showed:
 
 - **Run 2 (9 December 2026, commit 093be8c), on an API 34 emulator:** the app opened, connected to the mock wallet (the wallet showed the Sniff identity), signed the sign-in message and showed "Wallet connected" and "You're signed in". The run then failed while typing the token address: the test's fast typing lost characters, so no token check ran. The screenshots were not uploaded because one file name had a colon in it. Both problems have fixes pushed that have not been run yet.
+- **Run 3 (commit c9cd929):** failed at the first step. The emulator showed "System UI isn't responding" before the mock wallet opened, so nothing about the app was tested. The driver now waits for the emulator to settle and dismisses that dialog.
 - **Not shown by any run:** a token check, share to check, the camera scan, a real wallet app or a real phone.
 
 ## Wallet connect and sign in

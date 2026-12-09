@@ -71,6 +71,16 @@ def dump():
                 continue
             x1, y1, x2, y2 = map(int, m.groups())
             nodes.append((n.get("text", ""), n.get("content-desc", ""), n.get("resource-id", ""), (x1, y1, x2, y2)))
+        # A slow emulator sometimes shows "... isn't responding". Tap Wait and look again.
+        if any("isn't responding" in t for t, _, _, _ in nodes):
+            wait = next((b for t, _, _, b in nodes if t == "Wait"), None)
+            log("dismissing an \"isn't responding\" dialog")
+            if wait:
+                tap_bounds(wait)
+            else:
+                shell("input keyevent 4")
+            time.sleep(3)
+            continue
         return nodes
     return []
 
@@ -175,9 +185,15 @@ def main():
     shell("input keyevent 82")
     shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null")
 
+    # Give a freshly booted emulator time to settle before the first tap.
+    time.sleep(20)
+    dump()
+
     # 1. Unlock the mock wallet for 15 minutes, as its README says to.
     shell(f"am start -n {WALLET}/.MainActivity")
-    step("mock wallet opens", wait_for(30, rid=f"{WALLET}:id/button") is not None)
+    if wait_for(30, rid=f"{WALLET}:id/button") is None:
+        shell(f"am start -n {WALLET}/.MainActivity")
+    step("mock wallet opens", wait_for(60, rid=f"{WALLET}:id/button") is not None)
     shot("wallet-home")
     tap(rid=f"{WALLET}:id/button", scroll=False)
     step("wallet asks for the screen lock", enter_pin_if_asked(15))
