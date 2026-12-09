@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sniff.seeker.R
+import app.sniff.seeker.feel.bounceIn
+import app.sniff.seeker.feel.breathing
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 import app.sniff.seeker.wallet.WalletBusy
@@ -80,7 +82,10 @@ fun ConnectScreen(
                 painter = painterResource(puppyFor(state, problem)),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.height(210.dp),
+                modifier = Modifier
+                    .height(210.dp)
+                    .bounceIn()
+                    .breathing(),
             )
 
             Headline(state)

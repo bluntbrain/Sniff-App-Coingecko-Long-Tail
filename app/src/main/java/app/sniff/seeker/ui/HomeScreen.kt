@@ -3,7 +3,9 @@ package app.sniff.seeker.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +49,10 @@ import app.sniff.seeker.R
 import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.LoadingDots
+import app.sniff.seeker.feel.bounceIn
+import app.sniff.seeker.feel.breathing
+import app.sniff.seeker.feel.pressSquash
 import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
@@ -102,7 +109,10 @@ fun HomeScreen(
                 ),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.height(190.dp),
+                modifier = Modifier
+                    .height(190.dp)
+                    .bounceIn()
+                    .breathing(),
             )
 
             Column(
@@ -126,6 +136,7 @@ fun HomeScreen(
                     color = colors.muted,
                     textAlign = TextAlign.Center,
                 )
+                if (state.loading) LoadingDots(color = colors.primary)
             }
 
             state.problem?.let { ProblemNote(it) }
@@ -240,10 +251,12 @@ fun Attribution(onOpen: () -> Unit, modifier: Modifier = Modifier) {
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, description: String = text) {
     val colors = Biscuit.colors
     val haptic = rememberHaptic()
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .pressSquash(interactions)
             .sticker(fill = colors.surface, outline = colors.outline, radius = 24.dp, drop = 2.dp)
-            .clickable(role = Role.Button) {
+            .clickable(interactionSource = interactions, indication = LocalIndication.current, role = Role.Button) {
                 haptic(HapticEvent.TAP)
                 onClick()
             }

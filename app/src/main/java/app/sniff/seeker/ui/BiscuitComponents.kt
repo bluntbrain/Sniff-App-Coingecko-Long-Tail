@@ -2,7 +2,9 @@ package app.sniff.seeker.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -27,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.pressSquash
 import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.theme.Biscuit
 
@@ -83,12 +87,19 @@ fun BiscuitButton(
     val fill = if (primary) colors.primary else colors.surface
     val label = if (primary) colors.onPrimary else colors.text
     val haptic = rememberHaptic()
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .pressSquash(interactions)
             .alpha(if (enabled) 1f else 0.55f)
             .sticker(fill = fill, outline = colors.outline, radius = 16.dp, drop = 3.dp)
-            .clickable(enabled = enabled, role = Role.Button) {
+            .clickable(
+                interactionSource = interactions,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+            ) {
                 haptic(HapticEvent.TAP)
                 onClick()
             }

@@ -46,7 +46,12 @@ import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Verdict
 import app.sniff.seeker.check.VerdictRules
 import app.sniff.seeker.feel.HapticEvent
+import app.sniff.seeker.feel.appear
+import app.sniff.seeker.feel.bounceIn
+import app.sniff.seeker.feel.breathing
 import app.sniff.seeker.feel.rememberHaptic
+import app.sniff.seeker.feel.shake
+import app.sniff.seeker.feel.washColor
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.BiscuitColors
 import app.sniff.seeker.ui.theme.SniffTheme
@@ -116,10 +121,18 @@ fun ResultScreen(
                 painter = painterResource(look.puppy),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.height(180.dp),
+                modifier = Modifier
+                    .height(180.dp)
+                    .bounceIn()
+                    .breathing(),
             )
 
-            StickerCard(fill = look.fill) {
+            StickerCard(
+                modifier = Modifier
+                    .appear(0, slide = 56.dp)
+                    .shake(report.verdict == Verdict.DANGER),
+                fill = washColor(from = colors.surface, to = look.fill),
+            ) {
                 Chip(text = "Sniff verdict", fill = colors.surface, textColor = look.accent)
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -151,7 +164,7 @@ fun ResultScreen(
                 )
             }
 
-            StickerCard {
+            StickerCard(modifier = Modifier.appear(1)) {
                 Text(
                     "Why",
                     style = MaterialTheme.typography.titleLarge,
@@ -168,12 +181,12 @@ fun ResultScreen(
                 }
             }
 
-            DipCard(facts)
+            Box(Modifier.appear(2)) { DipCard(facts) }
 
-            HoldersCard(facts)
+            Box(Modifier.appear(3)) { HoldersCard(facts) }
 
             if (alternatives.isNotEmpty() && report.verdict != Verdict.SAFE) {
-                AlternativesCard(alternatives, onPickAlternative)
+                Box(Modifier.appear(4)) { AlternativesCard(alternatives, onPickAlternative) }
             }
 
             Text(
