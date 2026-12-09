@@ -1,0 +1,60 @@
+# Setup
+
+What you need to run the Sniff Android app on your side.
+
+## What to install
+
+| Thing | Version | Notes |
+| --- | --- | --- |
+| Android Studio | Latest stable | It needs to support Android Gradle Plugin 9.3.2, which this project uses. |
+| JDK | 21 | The Gradle daemon is pinned to Java 21 in `gradle/gradle-daemon-jvm.properties`. Android Studio's bundled JDK works if it is 21; otherwise Gradle can download one for you. |
+| Android SDK | Platform 37 | `compileSdk` and `targetSdk` are 37. Android Studio offers to install it on first sync. |
+| A device | Android 8.0 or newer | A Solana Seeker, another Android phone, or an emulator. `minSdk` is 26. |
+| A wallet app | Any wallet that supports Mobile Wallet Adapter | On a Seeker the built-in Seed Vault Wallet works. On another phone or an emulator, install a Mobile Wallet Adapter wallet such as Phantom or Solflare and set it up first. |
+
+You don't need to install Gradle. The wrapper (`./gradlew`) downloads Gradle 9.7.1 on first run.
+
+## Run it
+
+**From Android Studio**
+
+1. Open the repository root (the folder with `settings.gradle.kts`).
+2. Let Gradle sync finish.
+3. Pick your device and press Run.
+
+**From a terminal**
+
+```bash
+./gradlew assembleDebug
+```
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The first build downloads Gradle, the Android Gradle Plugin and the libraries, so it needs internet access and takes a few minutes.
+
+## What you should see
+
+The template's starter screen, renamed to Sniff: a Seeker Connect button. Connect a wallet, and you can sign a test message or disconnect. None of the Sniff screens in `design/` are built yet.
+
+## Keys and secrets
+
+Nothing in the app needs a key today.
+
+When the CoinGecko calls are added, the app will need a CoinGecko API key. Keep it out of git:
+
+- Put it in `local.properties` at the repository root, for example `COINGECKO_API_KEY=your-key`, or set it as an environment variable with the same name.
+- `local.properties`, `.env` files, keystores and signing keys are all listed in `.gitignore`. Please keep them there.
+
+## Things still set to template defaults
+
+- The wallet identity in `app/src/main/java/app/sniff/seeker/MainViewModel.kt` still points at `https://yourdapp.com` with `favicon.ico`. Replace it with Sniff's real site and icon before any public build.
+- The launcher icon is still the default Android one. The puppy icon is in `design/assets/mascot/app-icon.png`.
+- There is no release signing config. Debug builds are signed with the default debug key.
+
+## Build status
+
+The build has not been run yet. The project was imported and renamed in a cloud environment that blocks `dl.google.com`, the host the Android SDK and the Android Gradle Plugin are downloaded from, so `./gradlew assembleDebug` could not run there.
+
+The first build must be run locally with Android Studio. If anything fails, the error from that first sync or build is the place to start.
