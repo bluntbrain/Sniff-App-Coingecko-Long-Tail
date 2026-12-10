@@ -235,7 +235,7 @@ private fun TokenRow(token: TrendingToken, enabled: Boolean, onClick: () -> Unit
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     ChainMark(token.network, size = 16.dp)
                     Text(
-                        "${token.symbol} · ${token.chain}",
+                        "${token.symbol} · ${Networks.shortName(token.network)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.muted,
                         maxLines = 1,

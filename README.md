@@ -49,7 +49,7 @@ What the rules do not check yet: whether the contract can mint or freeze, or any
 | | |
 | --- | --- |
 | Builds | `./gradlew assembleDebug` makes a debug APK (about 20.6 MB) |
-| Unit tests | 164 pass (11 more, the screenshot renders, are skipped unless asked for): a layout test that measures the entry screen fits without scrolling, the rules, chain detection, the per-chain coverage notes, the Explore list and its chain filter, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
+| Unit tests | 165 pass (13 more, the screenshot renders, are skipped unless asked for): a layout test that measures the entry screen fits without scrolling, the rules, chain detection, the per-chain coverage notes, the Explore list and its chain filter, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
 | Real data | The parsers are tested against real responses saved from the live proxy (Bonk token, info, pools, top holders, and trending pools) |
 | Live proxy | The app's own check code was run on a computer against the live proxy for Wrapped SOL, Bonk and USDC. `/api/explain` was called by hand and answered |
 | Screens | The home, result and wallet screens were rendered to images on a computer before holders, dip check, alternatives and scan were added. The new cards and the scan screen have not been looked at |

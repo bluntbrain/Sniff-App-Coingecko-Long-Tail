@@ -236,6 +236,16 @@ object Networks {
     private val loaded = ConcurrentHashMap<String, String>()
 
     /** The network's name, or its id tidied up if we have never been told a name. */
+    /** Short labels for tight spots, such as an Explore row. The full name is still read aloud. */
+    private val SHORT = mapOf(
+        "solana" to "Sol", "eth" to "Eth", "base" to "Base", "bsc" to "BNB", "polygon_pos" to "Polygon",
+        "arbitrum" to "Arb", "optimism" to "OP", "avax" to "Avax", "tron" to "Tron", "ton" to "TON",
+        "sui-network" to "Sui",
+    )
+
+    /** A short form of the chain's name where there is one, otherwise the full name. */
+    fun shortName(id: String): String = SHORT[id] ?: name(id)
+
     fun name(id: String): String =
         BUILT_IN[id] ?: loaded[id] ?: id.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() }
 

@@ -96,7 +96,7 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 164 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 165 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |

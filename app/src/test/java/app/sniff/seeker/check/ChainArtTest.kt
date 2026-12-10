@@ -47,4 +47,11 @@ class ChainArtTest {
         )
         assertTrue(tokens.all { it.imageUrl == null || it.imageUrl!!.startsWith("https://") })
     }
+
+    @Test
+    fun `chains have a short label for tight rows, and unknown ones keep their full name`() {
+        assertEquals("Eth", Networks.shortName("eth"))
+        assertEquals("BNB", Networks.shortName("bsc"))
+        assertEquals(Networks.name("linea"), Networks.shortName("linea"))
+    }
 }

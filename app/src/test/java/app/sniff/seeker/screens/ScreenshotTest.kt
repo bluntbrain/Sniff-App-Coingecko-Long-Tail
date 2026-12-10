@@ -87,6 +87,15 @@ class ScreenshotTest {
     @Config(sdk = [35], qualifiers = SMALL)
     fun homeSmallDark() = shot("home-360x640-dark", dark = true) { Home() }
 
+    /** The smallest case: a 360x640 phone with its status and navigation bars taken off. */
+    @Test
+    @Config(sdk = [35], qualifiers = SMALLEST)
+    fun homeSmallestLight() = shot("home-360x568-light", dark = false) { Home() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = SMALLEST)
+    fun homeSmallestDark() = shot("home-360x568-dark", dark = true) { Home() }
+
     @Test
     @Config(sdk = [35], qualifiers = WIDE)
     fun homeWideLight() = shot("home-412x915-light", dark = false) { Home() }
@@ -150,3 +159,4 @@ private const val PHONE = "w360dp-h800dp-xxhdpi"
 private const val TALL = "w360dp-h2300dp-xxhdpi"
 private const val SMALL = "w360dp-h640dp-xxhdpi"
 private const val WIDE = "w412dp-h915dp-420dpi"
+private const val SMALLEST = "w360dp-h568dp-xxhdpi"
