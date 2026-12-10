@@ -41,6 +41,8 @@ const MAX_INCLUDED = 60; // a page is 20 pools, so at most 40 tokens today
 
 const TTL_TOKEN = 60; // seconds
 const TTL_OHLCV = 3600;
+const TTL_SEARCH = 600; // coin search by ticker changes slowly
+const MAX_SEARCH_COINS = 25;
 const TTL_NETWORKS = 3600; // how long CoinGecko's list of networks is kept
 const NETWORK_PAGES_MAX = 6; // the list is paged, 100 a page
 const NETWORK_RETRY_MS = 60 * 1000; // after a failed fetch, wait before asking again
@@ -89,12 +91,18 @@ const ROUTES = [
     network: 'networks',
     slim: true,
   },
+  // CoinGecko's coin search, used to see whether a listed coin already uses a ticker.
+  // Only the coin list is passed on, and only four fields of each coin.
+  { path: '/search', ttl: TTL_SEARCH, query: ['query'], coinsOnly: true },
 ].map((r) => ({ ...r, parts: r.path.split('/').filter(Boolean) }));
 
+// "normal" and "careful" are the words the first published app sends. They stay so it keeps working.
 const VERDICTS = {
+  pass: 'Pass',
+  caution: 'Caution',
+  danger: 'Danger',
   normal: 'Looks normal',
   careful: 'Careful',
-  danger: 'Looks dangerous',
 };
 
 const cache = new Map(); // key -> { expires, body }. The key holds the network, so networks never share an entry.
@@ -206,6 +214,20 @@ function imageUrl(value) {
   if (typeof value !== 'string' || value.length > MAX_IMAGE_URL_CHARS) return null;
   if (!/^https:\/\/[a-z0-9.-]+\/[\x21-\x7e]*$/i.test(value)) return null;
   return value;
+}
+
+// The coin search answer also lists exchanges, categories and NFTs. The app only needs to know
+// which coins use a ticker, so everything else is dropped.
+function slimCoinSearch(parsed) {
+  const coins = parsed && Array.isArray(parsed.coins) ? parsed.coins : [];
+  return {
+    coins: coins.slice(0, MAX_SEARCH_COINS).map((c) => ({
+      id: shortText(c && c.id, 100),
+      name: shortText(c && c.name, 100),
+      symbol: shortText(c && c.symbol, 40),
+      market_cap_rank: c && Number.isInteger(c.market_cap_rank) ? c.market_cap_rank : null,
+    })).filter((c) => c.id && c.symbol),
+  };
 }
 
 function shortText(value, max) {
@@ -403,6 +425,7 @@ async function handleCoinGecko(event, match) {
     parsed.included = slimIncluded(parsed.included);
     text = JSON.stringify(parsed);
   }
+  if (match.route.coinsOnly) text = JSON.stringify(slimCoinSearch(parsed));
 
   if (cache.size >= MAX_CACHE_ENTRIES) {
     for (const [k, v] of cache) if (v.expires <= now) cache.delete(k);

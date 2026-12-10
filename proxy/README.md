@@ -47,6 +47,9 @@ All are `GET` and forward to `https://pro-api.coingecko.com/api/v3`. Anything el
 | `/api/onchain/networks/{network}/trending_pools` | 60s |
 | `/api/onchain/search/pools` (`network=` one id, default `solana`, or `all` for every network) | 60s |
 | `/api/onchain/pools/megafilter` (`networks=` ids with commas, default `solana`) | 60s |
+| `/api/search` (`query=` a ticker, up to 128 characters) | 10 min |
+
+- `/api/search` is CoinGecko's coin search. Only `query` is forwarded, and the answer is cut down to `{ "coins": [{ "id", "name", "symbol", "market_cap_rank" }] }`, at most 25 coins. The app uses it to see whether a listed coin already uses a token's ticker.
 
 - `{network}` must be on CoinGecko's own list (`/onchain/networks`), which the function fetches and keeps for an hour. An unknown network is a 400 and is never sent upstream. `solana` is always allowed and never needs the list, so the Solana routes work exactly as before.
 - On `solana`, `{address}` and `{pool}` must be base58, 32 to 44 characters. On other networks they must be 2 to 200 letters, digits, `_`, `.`, `:` or `-`, with no slashes.
@@ -62,7 +65,7 @@ Body, max 1 KB:
 { "verdict": "danger", "reasons": ["Top 10 wallets hold 80%", "Liquidity is tiny"] }
 ```
 
-`verdict` is `normal`, `careful` or `danger`. `reasons` is 1 to 4 strings of up to 200 characters.
+`verdict` is `pass`, `caution` or `danger`. The older words `normal` and `careful` are still accepted, because the first published app sends them. `reasons` is 1 to 4 strings of up to 200 characters.
 
 Returns `{"verdict":"danger","sentence":"..."}` with one short plain-English sentence.
 The app's rules decide the verdict. The model only phrases it (at most 48 tokens).

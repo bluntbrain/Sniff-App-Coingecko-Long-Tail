@@ -803,6 +803,54 @@ test('resolve has its own limit per IP and a shared one', async () => {
 });
 
 let failed = 0;
+test('coin search: only the query is forwarded and only four coin fields come back', async () => {
+  _reset();
+  calls = [];
+  nextResponse = new Response(
+    JSON.stringify({
+      coins: [
+        { id: 'bonk', name: 'Bonk', api_symbol: 'bonk', symbol: 'BONK', market_cap_rank: 60, thumb: 'https://x/y.png', large: 'z' },
+        { id: 'bonk-2', name: 'Other Bonk', symbol: 'BONK', market_cap_rank: null },
+        { id: null, name: 'broken', symbol: 'B' },
+      ],
+      exchanges: [{ id: 'some-exchange' }],
+      categories: [{ id: 1 }],
+      nfts: [{ id: 'n' }],
+    }),
+    { status: 200 },
+  );
+  const r = await req('/api/search', { query: { query: 'BONK', vs: 'usd' } });
+  nextResponse = null;
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls[0].url, 'https://pro-api.coingecko.com/api/v3/search?query=BONK');
+  assert.equal(calls[0].options.headers['x-cg-pro-api-key'], 'test-coingecko-value');
+  assert.deepEqual(JSON.parse(r.body), {
+    coins: [
+      { id: 'bonk', name: 'Bonk', symbol: 'BONK', market_cap_rank: 60 },
+      { id: 'bonk-2', name: 'Other Bonk', symbol: 'BONK', market_cap_rank: null },
+    ],
+  });
+  // Nothing under /search is open: the path has to match exactly.
+  assert.equal((await req('/api/search/trending')).statusCode, 404);
+  assert.equal((await req('/api/search', { query: { query: 'x'.repeat(129) } })).statusCode, 400);
+});
+
+test('explain accepts the new verdict words and still takes the old ones', async () => {
+  _reset();
+  process.env.OPENROUTER_API_KEY = 'test-openrouter-value';
+  for (const [word, label] of [['pass', 'Pass'], ['caution', 'Caution'], ['danger', 'Danger'], ['normal', 'Looks normal'], ['careful', 'Careful']]) {
+    calls = [];
+    nextResponse = new Response(JSON.stringify({ choices: [{ message: { content: 'One plain sentence about it.' } }] }), { status: 200 });
+    const r = await req('/api/explain', { method: 'POST', body: JSON.stringify({ verdict: word, reasons: [`reason for ${word}`] }) });
+    nextResponse = null;
+    assert.equal(r.statusCode, 200);
+    assert.equal(JSON.parse(r.body).verdict, word);
+    assert.ok(JSON.parse(calls[0].options.body).messages[1].content.startsWith(`Verdict: ${label}\n`));
+  }
+  delete process.env.OPENROUTER_API_KEY;
+});
+
+
 for (const [name, fn] of tests) {
   try {
     await fn();
