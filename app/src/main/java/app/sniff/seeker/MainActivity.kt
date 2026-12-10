@@ -31,6 +31,7 @@ import app.sniff.seeker.feel.Onboarding
 import app.sniff.seeker.feel.rememberHaptic
 import app.sniff.seeker.ui.ConnectScreen
 import app.sniff.seeker.ui.HomeScreen
+import app.sniff.seeker.ui.ExploreScreen
 import app.sniff.seeker.ui.OnboardingScreen
 import app.sniff.seeker.ui.ResultScreen
 import app.sniff.seeker.ui.ScanScreen
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private val checkViewModel: CheckViewModel by viewModels()
     private var showWallet by mutableStateOf(false)
     private var showScan by mutableStateOf(false)
+    private var showExplore by mutableStateOf(false)
     private var showOnboarding by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,6 +60,8 @@ class MainActivity : ComponentActivity() {
                 val walletViewModel: MainViewModel = viewModel()
                 val wallet by walletViewModel.uiState.collectAsStateWithLifecycle()
                 val check by checkViewModel.state.collectAsStateWithLifecycle()
+                val exploreViewModel: ExploreViewModel = viewModel()
+                val explore by exploreViewModel.state.collectAsStateWithLifecycle()
                 val report = check.report
                 val haptic = rememberHaptic()
 
@@ -149,12 +153,36 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        showExplore -> {
+                            // Back leaves the page, and drops any check started from it.
+                            val leave = {
+                                showExplore = false
+                                checkViewModel.closeReport()
+                            }
+                            BackHandler(onBack = leave)
+                            ExploreScreen(
+                                state = explore,
+                                checking = check.loading,
+                                checkProblem = check.problem,
+                                // The same entry point as a pasted, shared or scanned address.
+                                onPick = checkViewModel::checkAddress,
+                                onRefresh = exploreViewModel::refresh,
+                                onBack = leave,
+                                onOpenAttribution = ::openCoinGecko,
+                                modifier = screen,
+                            )
+                        }
+
                         else -> HomeScreen(
                             state = check.copy(input = checkViewModel.input),
                             walletAddress = wallet.address,
                             onInputChange = checkViewModel::onInputChange,
                             onPaste = { clipboardText()?.let(checkViewModel::onPaste) },
                             onScan = { showScan = true },
+                            onExplore = {
+                                showExplore = true
+                                exploreViewModel.open()
+                            },
                             onCheck = checkViewModel::check,
                             onOpenWallet = { showWallet = true },
                             onOpenAttribution = ::openCoinGecko,
@@ -176,6 +204,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
         showWallet = false
         showScan = false
+        showExplore = false
         showOnboarding = false
         checkViewModel.checkShared(intent.getStringExtra(Intent.EXTRA_TEXT))
     }

@@ -65,6 +65,7 @@ fun HomeScreen(
     onInputChange: (String) -> Unit,
     onPaste: () -> Unit,
     onScan: () -> Unit,
+    onExplore: () -> Unit,
     onCheck: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenAttribution: () -> Unit,
@@ -151,6 +152,8 @@ fun HomeScreen(
                 BiscuitButton("Paste", onClick = onPaste, enabled = !state.loading, primary = false)
                 Spacer(Modifier.height(12.dp))
                 BiscuitButton("Scan QR code", onClick = onScan, enabled = !state.loading, primary = false)
+                Spacer(Modifier.height(12.dp))
+                BiscuitButton("Explore trending tokens", onClick = onExplore, enabled = !state.loading, primary = false)
             }
 
             Attribution(onOpenAttribution)
@@ -263,11 +266,11 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 @Preview(name = "Home")
 @Composable
 private fun HomePreview() = SniffTheme(darkTheme = false) {
-    HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {})
+    HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Home, problem, dark")
 @Composable
 private fun HomeProblemPreview() = SniffTheme(darkTheme = true) {
-    HomeScreen(CheckUiState(input = "abc", problem = CheckMessages.badAddress()), null, {}, {}, {}, {}, {}, {})
+    HomeScreen(CheckUiState(input = "abc", problem = CheckMessages.badAddress()), null, {}, {}, {}, {}, {}, {}, {})
 }
