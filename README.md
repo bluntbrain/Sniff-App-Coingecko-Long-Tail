@@ -14,6 +14,51 @@ It is being built for the CoinGecko Long Tail hackathon.
 
 > **Status:** the app builds and every feature under "What works today" is in the code with unit tests. It has passed one automated run on an emulator, and has not been run on a real phone yet. See "Verified, and not" for exactly what has been checked.
 
+## Install
+
+<!-- RELEASE APK LINK GOES HERE. Replace this whole line with the link to the signed release APK once it is hosted. -->
+**Release APK:** _link to be added._ It will be the signed release build of `app.sniff.seeker`, version 1.0 (versionCode 1).
+
+Until then, build it yourself: see "Run the app" below and [docs/SETUP.md](docs/SETUP.md).
+
+## Screenshots
+
+These are the app's own screens, drawn on a computer by the screenshot test (`./gradlew testDebugUnitTest -Pscreenshots`), not photos of a phone and not mockups. The mascot is a still here; on a phone it is a looping video. The result and Explore screens use real answers saved from the live proxy. Token pictures show as initials because the machine that drew them could not reach CoinGecko's image hosts.
+
+| Home | A result (USDT on Tron) | Explore | Onboarding |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home-light.png" width="190" alt="Home screen, light"> | <img src="docs/screenshots/result-usdt-tron.png" width="190" alt="Result card for USDT on Tron"> | <img src="docs/screenshots/explore-dark.png" width="190" alt="Explore, dark, with the chain filter"> | <img src="docs/screenshots/onboarding-light.png" width="190" alt="Onboarding slide, light"> |
+
+## How the CoinGecko API is used
+
+All token data in Sniff comes from the CoinGecko API's on-chain (GeckoTerminal) endpoints. The app never calls CoinGecko directly and holds no key: it calls a small proxy ([`proxy/`](proxy/README.md)) that adds the key, allows only these routes, caches answers and rate-limits callers. Every screen that shows this data carries "Data by CoinGecko API".
+
+| CoinGecko endpoint | What Sniff does with it |
+| --- | --- |
+| `/onchain/networks/{network}/tokens/{address}` | Price, 24h volume and the token's own numbers for the verdict |
+| `/onchain/networks/{network}/tokens/{address}/info` | Name, symbol, holder count and whether CoinGecko lists the token |
+| `/onchain/networks/{network}/tokens/{address}/pools` | Pool money, the oldest pool's age, 1h and 24h price moves: the verdict's main inputs and the dip check |
+| `/onchain/networks/{network}/tokens/{address}/top_holders` | Share held by the 10 biggest wallets, on the chains CoinGecko has holder data for |
+| `/onchain/search/pools` | Finds which chain a pasted address is a token on, across every network in one call |
+| `/onchain/networks/{network}/trending_pools` | The Explore list, with token names and pictures through `include=base_token` |
+| `/onchain/pools/megafilter` | "Tokens with stronger basics": pools that already meet the rules' minimums |
+| `/onchain/networks` | The list of chains Sniff accepts and offers in the Explore filter |
+
+Fixed rules in [`VerdictRules.kt`](app/src/main/java/app/sniff/seeker/check/VerdictRules.kt) turn those numbers into the verdict. No model decides it.
+
+## How Solana Mobile is used
+
+- The Android project started from Solana Mobile's [kotlin-compose-minimal](https://templates.solanamobile.com/templates/mobile/kotlin-compose-minimal) template.
+- Wallet connect uses Solana Mobile's `seeker-connect` library (Mobile Wallet Adapter underneath): connect a wallet, sign a short sign-in message, disconnect. The code is in [`wallet/`](app/src/main/java/app/sniff/seeker/wallet).
+- The app identifies itself to wallets as "Sniff" at `https://sniff.bluntbrain.com`, on Solana mainnet-beta.
+- It is sign-only. Sniff never builds, requests or sends a transaction and never touches funds. Checking tokens works without a wallet.
+- It is built for the Seeker: share a post to Sniff from any app, scan a QR code, haptics on every result.
+- What has been checked: connect and sign in passed on an Android emulator with Solana Mobile's mock wallet ([`e2e-emulator.yml`](.github/workflows/e2e-emulator.yml)). It has not been run on a real Seeker or with a real wallet app.
+
+## Built for this hackathon
+
+Sniff is a new project, not an existing one. The first commit is from 9 December 2026 and everything in this repo was built after 1 December: the app, the rules, the proxy, the design system and the tests. The only thing it started from is the Solana Mobile template named above.
+
 ## What works today
 
 In the Android app:
@@ -52,7 +97,8 @@ What the rules do not check yet: whether the contract can mint or freeze, or any
 | Unit tests | 165 pass (13 more, the screenshot renders, are skipped unless asked for): a layout test that measures the entry screen fits without scrolling, the rules, chain detection, the per-chain coverage notes, the Explore list and its chain filter, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
 | Real data | The parsers are tested against real responses saved from the live proxy (Bonk token, info, pools, top holders, and trending pools) |
 | Live proxy | The app's own check code was run on a computer against the live proxy for Wrapped SOL, Bonk and USDC. `/api/explain` was called by hand and answered |
-| Screens | The home, result and wallet screens were rendered to images on a computer before holders, dip check, alternatives and scan were added. The new cards and the scan screen have not been looked at |
+| Screens | The home, onboarding, Explore and result screens are drawn to images on a computer by a screenshot test (see "Screenshots"). The wallet and scan screens are not in it |
+| Release build | A signed, shrunk release APK builds (about 4.7 MB) and its signature verifies. It has not been installed or run anywhere, so shrinking has not been proven harmless at runtime |
 | Emulator | [`e2e-emulator.yml`](.github/workflows/e2e-emulator.yml) passed once on an Android emulator: connect and sign in with Solana Mobile's mock wallet, token checks for Wrapped SOL and Bonk through the live proxy, and share to check. Details and limits in [docs/SETUP.md](docs/SETUP.md) |
 | Not done | Haptics, animations, the looping videos and onboarding are not tested on a real device, and have not been seen running anywhere. Only their rules are unit tested (which buzz, which picture, when to stay still) |
 | Not done | Nothing has been tried on a real phone: not the app, the camera scan or a real wallet app. The camera scan has not run on the emulator either |
@@ -121,7 +167,7 @@ Tap **Check this one** to open a **Why it's safer** screen that puts the two tok
 
 Safer isn't the same as safe. Sniff gives a quick read on risk. It is not financial advice.
 
-## Screens
+## Design mockups
 
 These are the design mockups, not screenshots of the app. All nine screens, in light and dark. Every token, number and post in them is sample data.
 
@@ -176,7 +222,9 @@ The Android project started from the Solana Mobile Kotlin template (Kotlin and J
 ./gradlew assembleDebug
 ```
 
-The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. The app needs no key. It calls the proxy at `https://sniff-api.netlify.app`.
+The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. The app needs no key and no `.env`. It calls the proxy at `https://sniff-api.netlify.app`.
+
+To run your own proxy, copy [`proxy/.env.example`](proxy/.env.example) and fill in your CoinGecko key. That file holds no real keys. Steps are in [`proxy/README.md`](proxy/README.md).
 
 What to install, how to run it on a Seeker or an emulator, and where keys go: see [docs/SETUP.md](docs/SETUP.md).
 
@@ -191,6 +239,7 @@ gradle/  gradlew
 app/                  the Android app module, package app.sniff.seeker
 proxy/                the Netlify proxy that holds the CoinGecko key
 docs/SETUP.md         what you need to build and run
+docs/screenshots/     real renders of the app's screens
 licenses/             Apache-2.0 text for the template
 design/
   index.html          all nine screens side by side
