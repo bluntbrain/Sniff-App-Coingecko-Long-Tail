@@ -22,7 +22,7 @@ TOKENS = [
     ("wrapped-sol", "So11111111111111111111111111111111111111112"),
     ("bonk", "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"),
 ]
-VERDICTS = ["Looks normal", "Careful", "Looks dangerous"]
+VERDICTS = ["Pass", "Caution", "Danger"]
 
 step_no = 0
 results = []

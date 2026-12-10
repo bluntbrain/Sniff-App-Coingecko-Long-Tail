@@ -7,7 +7,7 @@ the live data gives today. Nothing is staged and no check is skipped to get a pa
 
 For each theme it clears the app's data and then covers:
   the first-run slides, the entry screen, loading, a verdict from the example token,
-  Explore, a "Careful" and a "Looks dangerous" verdict found by checking trending tokens,
+  Explore, a "Caution" and a "Danger" verdict found by checking trending tokens,
   a bad address, a Bitcoin address (a chain Sniff cannot check), an address the proxy
   answers with an error (404), no network, then the wallet: connect, sign, signed in,
   disconnect.
@@ -29,6 +29,12 @@ import drive
 from drive import OUT, SNIFF, WALLET, adb, dump, enter_pin_if_asked, find, log, shell, tap, tap_bounds, texts, wait_for, wait_scroll_for
 
 BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+# Tokens that passed on 10 December 2026. Live data moves, so each is only a candidate.
+PASS_CANDIDATES = [
+    ("CLAUDIA", "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM"),
+    ("TripleT", "J8PSdNP3QewKq2Z1JJJFDMaqF7KcaiJhR7gbr5KZpump"),
+    ("TWO", "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump"),
+]
 BAD_ADDRESS = "hello123"
 BITCOIN_ADDRESS = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
 # The System Program: a real Solana address that is not a token. The proxy answers 404.
@@ -109,9 +115,9 @@ def check_no_crash(name, file=""):
 
 
 def verdict_on_screen():
-    """The verdict headline. "Careful" is also a label on single reasons, so it is read last."""
+    """The verdict headline: exactly "Pass", "Caution" or "Danger". Reason labels are in capitals."""
     seen = texts()
-    for v in ("Looks dangerous", "Looks normal", "Careful"):
+    for v in ("Danger", "Pass", "Caution"):
         if v in seen:
             return v
     return None
@@ -218,12 +224,30 @@ def happy_check():
     verdict = verdict_on_screen()
     file = capture("verdict-example-bonk")
     record("verdict for BONK from live data", verdict is not None, verdict or "no verdict text", file)
-    if verdict == "Looks normal":
-        record("verdict pass (Looks normal)", True, "BONK", file)
-    else:
-        record("verdict pass (Looks normal)", False, f"BONK came back as {verdict} today, so no pass verdict was captured here", file)
     attribution_here("verdict-example-bonk")
     need("back key returns to the entry screen", go_to_entry())
+
+    # A pass needs every main check to run clear on live data, so a few tokens are tried in turn.
+    tried = [f"BONK: {verdict}"]
+    passed = verdict == "Pass"
+    if passed:
+        record("verdict pass (Pass)", True, "BONK", file)
+    for name, address in PASS_CANDIDATES:
+        if passed:
+            break
+        check_address(address)
+        if wait_for(90, text="SNIFF VERDICT") is None:
+            tried.append(f"{name}: no verdict card")
+        else:
+            got = verdict_on_screen()
+            tried.append(f"{name}: {got}")
+            if got == "Pass":
+                passed = True
+                record("verdict pass (Pass)", True, name, capture("verdict-pass"))
+                attribution_here("verdict-pass")
+        need("back key returns to the entry screen", go_to_entry())
+    if not passed:
+        record("verdict pass (Pass)", False, "no token tried gave a pass today: " + "; ".join(tried))
 
 
 def explore_and_verdicts():
@@ -235,8 +259,8 @@ def explore_and_verdicts():
     record("Explore", True, file=file)
     record("Explore: Data by CoinGecko API is visible", wait_for(20, text=ATTRIBUTION) is not None, file=file)
 
-    # Check trending tokens until a Careful and a Looks dangerous verdict have been seen.
-    wanted = {"Careful": "verdict-caution", "Looks dangerous": "verdict-danger"}
+    # Check trending tokens until a Caution and a Danger verdict have been seen.
+    wanted = {"Caution": "verdict-caution", "Danger": "verdict-danger"}
     seen_verdicts = []
     tried = set()
     checks = 0
