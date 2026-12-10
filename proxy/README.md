@@ -21,8 +21,8 @@ Plain Node 18+, no npm dependencies, one function file.
 | Name | Needed | What it does |
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | Yes | CoinGecko Pro key, sent upstream as `x-cg-pro-api-key` |
-| `OPENROUTER_API_KEY` | No | Turns on `POST /api/explain`. Without it that route returns 503 |
-| `OPENROUTER_MODEL` | No | Model for `/api/explain`. Default `openai/gpt-4o-mini` |
+| `OPENROUTER_API_KEY` | No | Turns on `POST /api/explain` and `POST /api/resolve`. Without it those routes return 503 |
+| `OPENROUTER_MODEL` | No | Model for `/api/explain` and `/api/resolve`. Default `openai/gpt-4o-mini` |
 | `APP_SHARED_SECRET` | No | If set, every request must send it in the `x-sniff-key` header |
 
 Set them in Netlify under Site configuration > Environment variables.
@@ -68,10 +68,36 @@ Returns `{"verdict":"danger","sentence":"..."}` with one short plain-English sen
 The app's rules decide the verdict. The model only phrases it (at most 48 tokens).
 The same verdict and reasons are answered from memory for 10 minutes without asking the model again.
 
+### POST /api/resolve (optional)
+
+Finds which token a shared post is about, for posts that carry a cashtag or a name and no address.
+
+Body, max 4 KB. `text` is cut to 2000 characters:
+
+```json
+{ "text": "$WIF just flipped everything https://x.com/someone/status/123" }
+```
+
+Returns:
+
+```json
+{ "status": "resolved", "token": { "network": "solana", "address": "...", "symbol": "WIF", "name": "dogwifhat", "liquidity_usd": 9000000, "confidence": "high" }, "candidates": [ ... ], "reason": null }
+```
+
+- `status` is `resolved`, `choose` or `none`. `resolved` means exactly one token was found and the model was sure. `choose` means the person has to pick from `candidates` (at most 3).
+- `reason` is set only with `none`: `no_token`, `link_only` (the text is just a link, and the proxy does not open links) or `model_unavailable`.
+- One model call per request, with a strict JSON schema. A link-only text and a cached answer make no model call.
+- The model's answer is checked before anything is returned. An address must be in the text letter for letter and be the shape of a Solana or 0x address. A symbol or name must be in the text too. Every token must then be found on CoinGecko (`/onchain/search/pools`), and a symbol must match the pool's base token exactly. Tokens are ordered by the money in the pools the search showed.
+- A cashtag in the text, such as `$BONK`, is always looked up, even when the model leaves it out. One the model did not report is marked `medium`, so it is offered as a choice and never checked unasked.
+- A leading `$` is ignored when symbols are compared, because some tokens carry it in their on-chain symbol (dogwifhat's is `$WIF`).
+- The model never sees or changes a verdict. It only helps find which token to check.
+- The same text is answered from memory for 10 minutes.
+
 ## Limits
 
 - 30 requests per minute per IP across all routes.
 - `/api/explain`: 6 per minute per IP, and 60 fresh questions per minute from everyone together.
+- `/api/resolve`: the same, counted separately: 6 per minute per IP, and 60 fresh posts per minute from everyone together.
 - Over a limit gives `429 {"error":"rate_limited"}` with a `Retry-After` header in seconds.
 - The limits live in memory, per function instance, so they are soft: a new or second instance starts counting from zero. There is no shared secret in the app, because it could be pulled out of the APK.
 - Paths over 200 characters, search text over 128 characters and forwarded query strings over 600 characters are rejected with 400.

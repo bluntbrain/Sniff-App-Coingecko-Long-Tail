@@ -212,6 +212,17 @@ object NetworkChoice {
         hit.symbol,
         if (hit.liquidityUsd >= 1) "about ${VerdictRules.usd(hit.liquidityUsd)} in pools" else "almost nothing in pools",
     ).joinToString(" · ")
+
+    /**
+     * For tokens found from a shared post. Two different tokens can share a symbol and a
+     * chain, so the start and end of the address are shown to tell them apart.
+     */
+    fun postLabel(hit: NetworkHit): String = listOfNotNull(
+        hit.symbol,
+        Networks.name(hit.network),
+        if (hit.address.length > 12) hit.address.take(4) + "…" + hit.address.takeLast(4) else hit.address,
+        if (hit.liquidityUsd >= 1) "about ${VerdictRules.usd(hit.liquidityUsd)} in pools" else "almost nothing in pools",
+    ).joinToString(" · ")
 }
 
 /** Plain names for CoinGecko's network ids. */

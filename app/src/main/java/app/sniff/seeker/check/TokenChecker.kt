@@ -130,6 +130,13 @@ object CheckMessages {
         "Share or scan something that contains a token address, or paste the address here.",
     )
 
+    /** A shared post that was a link and nothing else. Sniff does not open links. */
+    fun linkOnly() = CheckProblem(
+        CheckProblemKind.NOTHING_SHARED,
+        "That share was only a link",
+        "Sniff can't open the post behind a link. Copy the token's address from the post and paste it here.",
+    )
+
     fun notFound(chain: String = "Solana") = CheckProblem(
         CheckProblemKind.NOT_FOUND,
         "Sniff couldn't find that token",

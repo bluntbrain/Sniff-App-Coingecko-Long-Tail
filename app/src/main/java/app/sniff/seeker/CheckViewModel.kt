@@ -15,6 +15,10 @@ import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.check.Explainer
 import app.sniff.seeker.check.HttpProxyClient
 import app.sniff.seeker.check.NetworkHit
+import app.sniff.seeker.check.SharedLook
+import app.sniff.seeker.check.SharedNone
+import app.sniff.seeker.check.SharedResolver
+import app.sniff.seeker.check.SharedResult
 import app.sniff.seeker.check.TokenChecker
 import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Example
@@ -39,6 +43,10 @@ data class CheckUiState(
     val sentence: String? = null,
     /** Set when the address is a token on several networks and the person has to pick one. */
     val choices: List<NetworkHit>? = null,
+    /** True while the proxy is asked which token a shared post is about. */
+    val resolving: Boolean = false,
+    /** True when the token on screen, or the choices, came from the words of a shared post. */
+    val fromPost: Boolean = false,
 )
 
 class CheckViewModel : ViewModel() {
@@ -46,6 +54,7 @@ class CheckViewModel : ViewModel() {
     private val checker = TokenChecker(client)
     private val alternatives = AlternativesFinder(client)
     private val explainer = Explainer(client)
+    private val shared = SharedResolver(client)
 
     private val _state = MutableStateFlow(CheckUiState())
     val state: StateFlow<CheckUiState> = _state.asStateFlow()
@@ -74,9 +83,15 @@ class CheckViewModel : ViewModel() {
 
     /** Checks the address on one network: a row picked on Explore, or a choice between networks. */
     fun checkOn(network: String, address: String) {
+        // A pick from the choices a shared post gave is still a token that came from the post.
+        val fromPost = _state.value.let { it.fromPost && it.choices != null }
+        checkOn(network, address, fromPost)
+    }
+
+    private fun checkOn(network: String, address: String, fromPost: Boolean) {
         job?.cancel()
         input = address
-        _state.update { CheckUiState(input = address) }
+        _state.update { CheckUiState(input = address, fromPost = fromPost) }
         run { checker.checkOn(network, address) }
     }
 
@@ -123,15 +138,35 @@ class CheckViewModel : ViewModel() {
     /**
      * Checks text that came from outside the app: shared from another app or read from a
      * QR code. It may be a bare address or a link with an address in it.
+     *
+     * A post with no address, only a cashtag or a name, is sent to the proxy to find which
+     * token it is about. That only picks the token. The check and the verdict are the same
+     * fixed rules as for a pasted address, and nothing is checked unless CoinGecko has it.
      */
     fun checkShared(text: String?) {
+        // An address in the text is checked as before. The proxy's /api/resolve is not asked.
         val address = text?.let(AddressFinder::find)
         if (address != null) {
             checkAddress(address)
-        } else {
-            job?.cancel()
-            input = ""
-            _state.update { CheckUiState(problem = CheckMessages.nothingShared()) }
+            return
+        }
+        job?.cancel()
+        input = ""
+        _state.update { CheckUiState() }
+        job = viewModelScope.launch {
+            val look = shared.look(text) { _state.update { CheckUiState(loading = true, resolving = true) } }
+            when (look) {
+                is SharedLook.Address -> checkAddress(look.address)
+                is SharedLook.Asked -> when (val result = look.result) {
+                    is SharedResult.Resolved -> checkOn(result.network, result.address, fromPost = true)
+                    is SharedResult.Choose -> _state.update { CheckUiState(choices = result.hits, fromPost = true) }
+                    is SharedResult.None -> _state.update {
+                        val problem = if (result.reason == SharedNone.LINK_ONLY) CheckMessages.linkOnly() else CheckMessages.nothingShared()
+                        CheckUiState(problem = problem)
+                    }
+                    SharedResult.Failed -> _state.update { CheckUiState(problem = CheckMessages.nothingShared()) }
+                }
+            }
         }
     }
 

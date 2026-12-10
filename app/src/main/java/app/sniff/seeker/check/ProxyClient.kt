@@ -15,6 +15,10 @@ fun interface ProxyClient {
     /** Sends a small JSON body. Only the explanation sentence uses this. */
     @Throws(IOException::class)
     fun post(path: String, jsonBody: String): ProxyResponse = throw IOException("post is not supported")
+
+    /** The same, giving up after [timeoutMs] to connect and again to read. */
+    @Throws(IOException::class)
+    fun post(path: String, jsonBody: String, timeoutMs: Int): ProxyResponse = post(path, jsonBody)
 }
 
 /**
@@ -31,15 +35,17 @@ class HttpProxyClient(
         val qs = query.entries.joinToString("&") { (k, v) ->
             URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8")
         }
-        return call(URL(baseUrl.trimEnd('/') + path + if (qs.isEmpty()) "" else "?$qs"), null)
+        return call(URL(baseUrl.trimEnd('/') + path + if (qs.isEmpty()) "" else "?$qs"), null, timeoutMs)
     }
 
-    override fun post(path: String, jsonBody: String): ProxyResponse {
+    override fun post(path: String, jsonBody: String): ProxyResponse = post(path, jsonBody, timeoutMs)
+
+    override fun post(path: String, jsonBody: String, timeoutMs: Int): ProxyResponse {
         require(path.startsWith("/api/")) { "only proxy /api/ routes are allowed" }
-        return call(URL(baseUrl.trimEnd('/') + path), jsonBody.toByteArray(Charsets.UTF_8))
+        return call(URL(baseUrl.trimEnd('/') + path), jsonBody.toByteArray(Charsets.UTF_8), timeoutMs)
     }
 
-    private fun call(url: URL, body: ByteArray?): ProxyResponse {
+    private fun call(url: URL, body: ByteArray?, timeoutMs: Int): ProxyResponse {
         val connection = url.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = if (body == null) "GET" else "POST"
