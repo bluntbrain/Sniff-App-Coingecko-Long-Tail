@@ -9,10 +9,20 @@ const CG_BASE = 'https://pro-api.coingecko.com/api/v3';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const DEFAULT_MODEL = 'openai/gpt-4o-mini';
 
-const RATE_LIMIT = 30; // requests per window, per IP
+const RATE_LIMIT = 30; // all requests per window, per IP
+const EXPLAIN_RATE_LIMIT = 6; // /explain requests per window, per IP
+const EXPLAIN_GLOBAL_LIMIT = 60; // /explain requests per window, all callers together
 const RATE_WINDOW_MS = 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 8000;
-const MAX_EXPLAIN_BYTES = 2048;
+const MAX_EXPLAIN_BYTES = 1024;
+const MAX_EXPLAIN_REASONS = 4;
+const MAX_REASON_CHARS = 200;
+const EXPLAIN_MAX_TOKENS = 48;
+const TTL_EXPLAIN = 600; // seconds, same verdict and reasons give the same sentence
+const MAX_EXPLAIN_CACHE = 100;
+const MAX_PATH_CHARS = 200;
+const MAX_QUERY_CHARS = 600; // all forwarded query values together
+const MAX_SEARCH_CHARS = 64;
 const MAX_CACHE_ENTRIES = 200;
 const MAX_RATE_ENTRIES = 5000;
 
@@ -64,6 +74,8 @@ const VERDICTS = {
 
 const cache = new Map(); // key -> { expires, body }
 const hits = new Map(); // ip -> { count, reset }
+const explainHits = new Map(); // ip -> { count, reset }, plus one shared entry
+const explainCache = new Map(); // key -> { expires, body }
 
 function baseHeaders() {
   return {
@@ -99,7 +111,8 @@ function clientIp(event) {
   return 'unknown';
 }
 
-function rateLimited(ip, now) {
+// Returns 0 if allowed, otherwise how many seconds to wait.
+function rateLimited(hits, ip, now, limit) {
   if (hits.size > MAX_RATE_ENTRIES) {
     for (const [k, v] of hits) if (v.reset <= now) hits.delete(k);
     if (hits.size > MAX_RATE_ENTRIES) hits.clear();
@@ -110,7 +123,7 @@ function rateLimited(ip, now) {
     hits.set(ip, rec);
   }
   rec.count += 1;
-  if (rec.count > RATE_LIMIT) return Math.max(1, Math.ceil((rec.reset - now) / 1000));
+  if (rec.count > limit) return Math.max(1, Math.ceil((rec.reset - now) / 1000));
   return 0;
 }
 
@@ -161,7 +174,7 @@ function buildQuery(route, params) {
     if (v === undefined || v === null || v === '') continue;
     const s = String(v);
     if (name === 'query') {
-      if (s.length > 100) return null;
+      if (s.length > MAX_SEARCH_CHARS) return null;
     } else if (!SAFE_VALUE.test(s)) {
       return null;
     }
@@ -169,7 +182,8 @@ function buildQuery(route, params) {
   }
   for (const [k, v] of Object.entries(route.fixed || {})) out.push([k, v]);
   out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  return new URLSearchParams(out).toString();
+  const qs = new URLSearchParams(out).toString();
+  return qs.length > MAX_QUERY_CHARS ? null : qs;
 }
 
 async function fetchWithTimeout(url, options) {
@@ -256,12 +270,12 @@ function parseExplainBody(event) {
   if (!Object.prototype.hasOwnProperty.call(VERDICTS, verdict)) return { error: 'invalid_verdict', status: 400 };
 
   const reasons = data.reasons;
-  if (!Array.isArray(reasons) || reasons.length < 1 || reasons.length > 8) return { error: 'invalid_reasons', status: 400 };
+  if (!Array.isArray(reasons) || reasons.length < 1 || reasons.length > MAX_EXPLAIN_REASONS) return { error: 'invalid_reasons', status: 400 };
   const clean = [];
   for (const r of reasons) {
     if (typeof r !== 'string') return { error: 'invalid_reasons', status: 400 };
     const s = r.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-    if (!s || s.length > 200) return { error: 'invalid_reasons', status: 400 };
+    if (!s || s.length > MAX_REASON_CHARS) return { error: 'invalid_reasons', status: 400 };
     clean.push(s);
   }
   return { verdict, reasons: clean };
@@ -274,10 +288,19 @@ async function handleExplain(event) {
   const input = parseExplainBody(event);
   if (input.error) return json(input.status, { error: input.error });
 
+  const now = Date.now();
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([input.verdict, input.reasons])).digest('hex');
+  const hit = explainCache.get(cacheKey);
+  if (hit && hit.expires > now) return json(200, hit.body, { 'x-sniff-cache': 'hit' });
+
+  // Only requests that would reach the model count against the shared budget.
+  const wait = rateLimited(explainHits, '*', now, EXPLAIN_GLOBAL_LIMIT);
+  if (wait) return json(429, { error: 'rate_limited' }, { 'Retry-After': String(wait) });
+
   const label = VERDICTS[input.verdict];
   const payload = {
     model: process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
-    max_tokens: 60,
+    max_tokens: EXPLAIN_MAX_TOKENS,
     temperature: 0.3,
     messages: [
       {
@@ -316,7 +339,13 @@ async function handleExplain(event) {
   if (typeof content !== 'string' || !content.trim()) return json(502, { error: 'upstream_bad_response' });
 
   const sentence = content.trim().split('\n')[0].replace(/\s+/g, ' ').slice(0, 240);
-  return json(200, { verdict: input.verdict, sentence });
+  const body = JSON.stringify({ verdict: input.verdict, sentence });
+  if (explainCache.size >= MAX_EXPLAIN_CACHE) {
+    for (const [k, v] of explainCache) if (v.expires <= now) explainCache.delete(k);
+    if (explainCache.size >= MAX_EXPLAIN_CACHE) explainCache.delete(explainCache.keys().next().value);
+  }
+  explainCache.set(cacheKey, { expires: now + TTL_EXPLAIN * 1000, body });
+  return json(200, body, { 'x-sniff-cache': 'miss' });
 }
 
 exports.handler = async function handler(event) {
@@ -337,13 +366,19 @@ exports.handler = async function handler(event) {
     };
   }
 
-  const retry = rateLimited(clientIp(event), Date.now());
+  const ip = clientIp(event);
+  const now = Date.now();
+  const retry = rateLimited(hits, ip, now, RATE_LIMIT);
   if (retry) return json(429, { error: 'rate_limited' }, { 'Retry-After': String(retry) });
 
   if (!secretOk(event)) return json(401, { error: 'unauthorized' });
 
+  if (p.length > MAX_PATH_CHARS) return json(400, { error: 'path_too_long' });
+
   if (p === '/explain') {
     if (method !== 'POST') return json(405, { error: 'method_not_allowed' }, { Allow: 'POST' });
+    const wait = rateLimited(explainHits, ip, now, EXPLAIN_RATE_LIMIT);
+    if (wait) return json(429, { error: 'rate_limited' }, { 'Retry-After': String(wait) });
     return handleExplain(event);
   }
 
@@ -361,4 +396,6 @@ exports.handler = async function handler(event) {
 exports._reset = function reset() {
   cache.clear();
   hits.clear();
+  explainHits.clear();
+  explainCache.clear();
 };

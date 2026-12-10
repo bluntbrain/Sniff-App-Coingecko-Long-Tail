@@ -197,7 +197,7 @@ test('explain: 503 without key, validates input, returns one sentence', async ()
   assert.equal((await req('/api/explain')).statusCode, 405);
 
   process.env.OPENROUTER_API_KEY = 'test-openrouter-value';
-  assert.equal((await req('/api/explain', { method: 'POST', body: 'x'.repeat(2049) })).statusCode, 413);
+  assert.equal((await req('/api/explain', { method: 'POST', body: 'x'.repeat(1025) })).statusCode, 413);
   assert.equal((await req('/api/explain', { method: 'POST', body: '{not json' })).statusCode, 400);
   assert.equal(
     (await req('/api/explain', { method: 'POST', body: JSON.stringify({ verdict: 'moon', reasons: ['x'] }) })).statusCode,
@@ -222,7 +222,72 @@ test('explain: 503 without key, validates input, returns one sentence', async ()
   assert.equal(calls[0].url, 'https://openrouter.ai/api/v1/chat/completions');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-openrouter-value');
   assert.ok(!ok.body.includes('test-openrouter-value'));
+  assert.equal(calls[0].options.body.includes('"max_tokens":48'), true);
+
+  // The same verdict and reasons are answered from memory, without asking the model again.
+  const again = await req('/api/explain', { method: 'POST', body });
+  assert.equal(again.statusCode, 200);
+  assert.equal(again.headers['x-sniff-cache'], 'hit');
+  assert.equal(again.body, ok.body);
+  assert.equal(calls.length, 1);
+
+  const five = JSON.stringify({ verdict: 'danger', reasons: ['a', 'b', 'c', 'd', 'e'] });
+  assert.equal((await req('/api/explain', { method: 'POST', body: five })).statusCode, 400);
+  const long = JSON.stringify({ verdict: 'danger', reasons: ['x'.repeat(201)] });
+  assert.equal((await req('/api/explain', { method: 'POST', body: long })).statusCode, 400);
   delete process.env.OPENROUTER_API_KEY;
+});
+
+test('explain has its own stricter limit per IP and a shared one', async () => {
+  _reset();
+  process.env.OPENROUTER_API_KEY = 'test-openrouter-value';
+  nextResponse = null;
+  const answer = () => new Response(JSON.stringify({ choices: [{ message: { content: 'Careful: it is very new.' } }] }), { status: 200 });
+  const body = (i) => JSON.stringify({ verdict: 'careful', reasons: [`Reason number ${i}`] });
+  const post = async (i, ip) => {
+    nextResponse = answer();
+    const r = await req('/api/explain', { method: 'POST', body: body(i), ip });
+    nextResponse = null;
+    return r;
+  };
+  for (let i = 0; i < 6; i++) assert.equal((await post(i, '7.7.7.7')).statusCode, 200);
+  const blocked = await post(99, '7.7.7.7');
+  assert.equal(blocked.statusCode, 429);
+  assert.deepEqual(JSON.parse(blocked.body), { error: 'rate_limited' });
+  assert.ok(Number(blocked.headers['Retry-After']) > 0);
+  // The same IP can still use the other routes, and another IP can still ask.
+  assert.equal((await req('/api/ping', { ip: '7.7.7.7' })).statusCode, 200);
+  assert.equal((await post(100, '7.7.7.8')).statusCode, 200);
+
+  // Many different callers together are capped too (60 fresh questions a minute).
+  _reset();
+  calls = [];
+  let ok = 0;
+  let limited = 0;
+  for (let i = 0; i < 70; i++) {
+    const r = await post(i, `8.8.${i}.1`);
+    if (r.statusCode === 200) ok++;
+    if (r.statusCode === 429) limited++;
+  }
+  assert.equal(ok, 60);
+  assert.equal(limited, 10);
+  assert.equal(calls.length, 60);
+  delete process.env.OPENROUTER_API_KEY;
+});
+
+test('oversized paths, queries and bad addresses are refused before any upstream call', async () => {
+  _reset();
+  calls = [];
+  assert.equal((await req('/api/' + 'a'.repeat(300))).statusCode, 400);
+  assert.equal((await req(`/api/onchain/networks/solana/tokens/${'1'.repeat(45)}/info`)).statusCode, 400);
+  assert.equal((await req('/api/onchain/networks/solana/tokens/0OIl0OIl0OIl0OIl0OIl0OIl0OIl0OIl0OIl/info')).statusCode, 400);
+  assert.equal((await req('/api/onchain/search/pools', { query: { query: 'x'.repeat(65) } })).statusCode, 400);
+  assert.equal((await req('/api/onchain/search/pools', { query: { query: 'bonk' } })).statusCode, 200);
+  const fat = {};
+  for (const k of ['sort', 'include', 'dexes', 'checks', 'reserve_in_usd_min', 'reserve_in_usd_max', 'fdv_usd_min']) fat[k] = 'a'.repeat(100);
+  assert.equal((await req('/api/onchain/pools/megafilter', { query: fat })).statusCode, 400);
+  assert.equal(calls.length, 1);
+  assert.equal((await req(`/api/onchain/networks/solana/tokens/${ADDR}/info`, { method: 'GET', body: '{}' })).statusCode, 400);
 });
 
 let failed = 0;

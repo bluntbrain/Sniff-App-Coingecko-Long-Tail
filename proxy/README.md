@@ -52,20 +52,25 @@ All are `GET` and forward to `https://pro-api.coingecko.com/api/v3`. Anything el
 
 ### POST /api/explain (optional)
 
-Body, max 2 KB:
+Body, max 1 KB:
 
 ```json
 { "verdict": "danger", "reasons": ["Top 10 wallets hold 80%", "Liquidity is tiny"] }
 ```
 
-`verdict` is `normal`, `careful` or `danger`. `reasons` is 1 to 8 short strings.
+`verdict` is `normal`, `careful` or `danger`. `reasons` is 1 to 4 strings of up to 200 characters.
 
 Returns `{"verdict":"danger","sentence":"..."}` with one short plain-English sentence.
-The app's rules decide the verdict. The model only phrases it.
+The app's rules decide the verdict. The model only phrases it (at most 48 tokens).
+The same verdict and reasons are answered from memory for 10 minutes without asking the model again.
 
 ## Limits
 
-- 30 requests per minute per IP (in memory, per function instance, so it is a soft limit).
+- 30 requests per minute per IP across all routes.
+- `/api/explain`: 6 per minute per IP, and 60 fresh questions per minute from everyone together.
+- Over a limit gives `429 {"error":"rate_limited"}` with a `Retry-After` header in seconds.
+- The limits live in memory, per function instance, so they are soft: a new or second instance starts counting from zero. There is no shared secret in the app, because it could be pulled out of the APK.
+- Paths over 200 characters, search text over 64 characters and forwarded query strings over 600 characters are rejected with 400.
 - GET requests with a body are rejected.
 - CORS allows any origin.
 - Upstream error bodies are never passed through. Errors come back as short codes like `upstream_error`.
