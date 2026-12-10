@@ -17,6 +17,8 @@ data class TrendingToken(
     val change24hPct: Double?,
     /** CoinGecko's network id, for example "solana" or "eth". */
     val network: String = Networks.SOLANA,
+    /** CoinGecko's picture of the token: an https link, or null when it has none. */
+    val imageUrl: String? = null,
 ) {
     /** The chain's name as shown to people. */
     val chain: String get() = Networks.name(network)
@@ -72,11 +74,13 @@ object Explore {
         val prefix = "${network}_"
         // "included" holds the tokens, keyed by ids like "solana_<address>".
         val named = HashMap<String, Pair<String?, String?>>()
+        val images = HashMap<String, String>()
         val included = root.optJSONArray("included")
         for (i in 0 until (included?.length() ?: 0)) {
             val item = included?.optJSONObject(i) ?: continue
             val attrs = item.optJSONObject("attributes") ?: continue
             named[item.optString("id")] = text(attrs, "name") to text(attrs, "symbol")
+            ChainArt.imageUrl(text(attrs, "image_url"))?.let { images[item.optString("id")] = it }
         }
 
         val out = ArrayList<TrendingToken>()
@@ -100,6 +104,7 @@ object Explore {
                 priceUsd = number(attrs, "base_token_price_usd")?.takeIf { it > 0 },
                 change24hPct = attrs.optJSONObject("price_change_percentage")?.let { number(it, "h24") },
                 network = network,
+                imageUrl = images[id],
             )
             if (out.size == MAX) break
         }

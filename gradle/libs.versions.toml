@@ -2,6 +2,7 @@
 activityCompose = "1.13.0"
 agp = "9.3.2"
 camerax = "1.7.0"
+coil = "3.3.0"
 composeBom = "2026.08.00"
 coreKtx = "1.19.0"
 espressoCore = "3.7.0"
@@ -17,6 +18,9 @@ seekerConnect = "0.2.0"
 zxing = "3.5.4"
 
 [libraries]
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+coil-test = { group = "io.coil-kt.coil3", name = "coil-test", version.ref = "coil" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }

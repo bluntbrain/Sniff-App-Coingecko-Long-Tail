@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -169,11 +170,7 @@ private fun NetworkFilter(networks: List<String>, selected: String, enabled: Boo
         items(networks, key = { it }) { id ->
             val chosen = id == selected
             val shape = RoundedCornerShape(50)
-            Text(
-                text = Networks.name(id),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (chosen) colors.onPrimary else colors.text,
-                maxLines = 1,
+            Row(
                 modifier = Modifier
                     .clip(shape)
                     .background(if (chosen) colors.primary else colors.surface)
@@ -182,8 +179,19 @@ private fun NetworkFilter(networks: List<String>, selected: String, enabled: Boo
                         haptic(HapticEvent.SEGMENT)
                         onSelect(id)
                     }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(start = 10.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChainMark(id, size = 24.dp)
+                Text(
+                    text = Networks.name(id),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (chosen) colors.onPrimary else colors.text,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -215,6 +223,7 @@ private fun TokenRow(token: TrendingToken, enabled: Boolean, onClick: () -> Unit
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            TokenImage(token.imageUrl, token.symbol)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     token.name,
@@ -223,13 +232,16 @@ private fun TokenRow(token: TrendingToken, enabled: Boolean, onClick: () -> Unit
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    "${token.symbol} · ${token.chain}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ChainMark(token.network, size = 16.dp)
+                    Text(
+                        "${token.symbol} · ${token.chain}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(Explore.price(token.priceUsd), style = MaterialTheme.typography.titleMedium, color = colors.text)

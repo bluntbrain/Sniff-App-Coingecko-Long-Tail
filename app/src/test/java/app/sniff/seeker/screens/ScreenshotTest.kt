@@ -101,23 +101,28 @@ class ScreenshotTest {
     @Test
     fun onboardingDark() = shot("3-onboarding-dark", dark = true) { OnboardingScreen(onDone = {}) }
 
-    @Test
-    fun exploreWithChainFilter() {
+    @Composable
+    private fun ExploreOn(network: String, file: String) {
         val networks = Explore.orderNetworks(Networks.learn(live("networks.json")))
-        val tokens = Explore.parse(live("eth-trending-pools.json"), "eth")
-        shot("4-explore-chain-filter", dark = false) {
-            ExploreScreen(
-                state = ExploreUiState(tokens = tokens, network = "eth", networks = networks),
-                checking = false,
-                checkProblem = null,
-                onPick = {},
-                onSelectNetwork = {},
-                onRefresh = {},
-                onBack = {},
-                onOpenAttribution = {},
-            )
-        }
+        val tokens = Explore.parse(live(file), network)
+        ExploreScreen(
+            state = ExploreUiState(tokens = tokens, network = network, networks = networks),
+            checking = false,
+            checkProblem = null,
+            onPick = {},
+            onSelectNetwork = {},
+            onRefresh = {},
+            onBack = {},
+            onOpenAttribution = {},
+        )
     }
+
+    // Token pictures cannot be fetched here, so these show the fallback circles with initials.
+    @Test
+    fun exploreWithChainFilter() = shot("4-explore-chain-filter", dark = false) { ExploreOn("eth", "eth-trending-pools.json") }
+
+    @Test
+    fun exploreDark() = shot("4-explore-chain-filter-dark", dark = true) { ExploreOn("eth", "eth-trending-pools.json") }
 
     /** USDT on Tron, judged by the app's own checker from the saved real answers. Tron has no holder data. */
     @Test

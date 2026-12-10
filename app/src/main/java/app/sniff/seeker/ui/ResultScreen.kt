@@ -131,7 +131,7 @@ fun ResultScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Chip(text = "Sniff verdict", fill = colors.surface, textColor = look.accent)
-                    Chip(text = Networks.name(facts.network), fill = colors.surface2, textColor = colors.text)
+                    ChainChip(facts.network)
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
