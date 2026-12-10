@@ -96,11 +96,11 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 125 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 131 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
-| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 19.7 MB, not committed) |
+| Output | `app/build/outputs/apk/debug/app-debug.apk` (about 19.8 MB, not committed) |
 | Application id | `app.sniff.seeker` |
 | App name and icon | Sniff, with the puppy launcher icon |
 | Built with | JDK 21, Gradle 9.7.1, Android Gradle Plugin 9.3.2, SDK Platform 37, Build-Tools 36.0.0 |
