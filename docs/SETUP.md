@@ -98,7 +98,7 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 The demo video is recorded by the same emulator workflow, so it can be made again at any time.
 
 1. On GitHub, open Actions, pick "E2E emulator", press Run workflow, and set mode to `demo`.
-2. When the run finishes, download the `sniff-e2e` artifact. The video is `sniff-demo.mp4`.
+2. When the run finishes green, the video is live at `https://sniff-api.netlify.app/sniff-demo.mp4` a minute or so later. It is also in the `sniff-e2e` artifact as `sniff-demo.mp4`.
 3. `video-report.txt` in the same artifact, and the run's summary page, give the video's length, size and a check that it is not black.
 
 What it records, in order: Sniff opening on the entry screen, one tap on "Try an example (BONK)" and the real verdict with its reasons, a scroll to "Data by CoinGecko API", Explore with the chain filter switched to Ethereum, then connect and sign in with Solana Mobile's mock wallet. Token checks go through the live proxy. The script is [`e2e/demo.py`](../e2e/demo.py), with a pause on each screen; change the `pause(...)` numbers to slow it down or speed it up. The recording stops by itself at 175 seconds.
@@ -107,7 +107,7 @@ Setup that is not worth watching (setting a screen lock, unlocking the mock wall
 
 Animations are off by default, so the mascot is a still picture in the video. Tick "animations" when starting the run to leave them on and show the looping mascot videos; taps are less predictable that way and the run may need a retry.
 
-The video is never committed to the repo.
+A demo run that passes every step publishes its own video: it commits `proxy/public/sniff-demo.mp4` and `proxy/public/sniff-demo-report.txt` to master, and the site then serves it at `https://sniff-api.netlify.app/sniff-demo.mp4`. A video over 20 MB is re-encoded smaller first, at the same length. A failed run publishes nothing; its recording is still in the artifact.
 
 ## Signed release build
 

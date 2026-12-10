@@ -35,6 +35,9 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Demo mode commits its video to proxy/public and pushes it, so the site serves it.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -94,6 +97,13 @@ jobs:
           disk-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash e2e/run.sh
+
+      # Only a demo run that passed every step, with a video that is not black, is published.
+      - name: Publish the demo video to the site
+        if: success() && inputs.mode == 'demo'
+        env:
+          E2E_OUT: e2e-out
+        run: bash e2e/publish-demo.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
