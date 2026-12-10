@@ -1,4 +1,4 @@
-commit: 3aec8473f6ec9b79f9abb7fed2c11562f7279bfa
+commit: fc14d2ea2b4a20346194408b41c98fb7555a46cd
 screen size (px): 1080x2400
 density (dpi): 420
 screen size (dp): 411x914
