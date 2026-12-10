@@ -1,3 +1,12 @@
+Re-encoded after publishing (same footage from the run below, nothing cut):
+the recording had one keyframe and long gaps between frames, so some players
+showed the wrong last frame or a black tail. It is now constant 30 frames a
+second with a keyframe every 2 seconds, and the last frame is held 1.5 seconds.
+re_encoded_size_bytes: 10791783
+re_encoded_duration_seconds: 167.300000
+re_encoded_frame_size: 1080x2400
+audio: none
+
 Sniff demo video, recorded by the E2E emulator workflow in demo mode.
 commit recorded: 417c243f6ea1f0a3bfd150f57272ccef827b9ca8
 run: https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/actions/runs/48467751196
