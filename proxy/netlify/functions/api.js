@@ -25,6 +25,8 @@ const MAX_QUERY_CHARS = 600; // all forwarded query values together
 const MAX_SEARCH_CHARS = 128; // long enough for the longest token address the app sends
 const MAX_CACHE_ENTRIES = 200;
 const MAX_RATE_ENTRIES = 5000;
+const MAX_IMAGE_URL_CHARS = 300;
+const MAX_INCLUDED = 60; // a page is 20 pools, so at most 40 tokens today
 
 const TTL_TOKEN = 60; // seconds
 const TTL_OHLCV = 3600;
@@ -55,9 +57,9 @@ const ROUTES = [
   { path: `${NET}/pools/:pool/ohlcv/:timeframe`, ttl: TTL_OHLCV, query: ['aggregate', 'before_timestamp', 'limit', 'currency', 'token', 'include_empty_intervals'] },
   { path: `${NET}/pools/:pool/trades`, ttl: TTL_TOKEN, query: ['trade_volume_in_usd_greater_than', 'token'] },
   { path: `${NET}/pools/:pool`, ttl: TTL_TOKEN, query: ['include', 'include_volume_breakdown', 'include_composition'] },
-  { path: `${NET}/trending_pools`, ttl: TTL_TOKEN, query: ['include', 'page', 'duration'] },
+  { path: `${NET}/trending_pools`, ttl: TTL_TOKEN, query: ['include', 'page', 'duration'], slim: true },
   // Searches Solana unless told another network, or "all" for every network.
-  { path: '/onchain/search/pools', ttl: TTL_TOKEN, query: ['query', 'include', 'page'], network: 'network' },
+  { path: '/onchain/search/pools', ttl: TTL_TOKEN, query: ['query', 'include', 'page'], network: 'network', slim: true },
   {
     // Filtered pool search, used to find liquid, established tokens. Solana unless told otherwise.
     path: '/onchain/pools/megafilter',
@@ -74,6 +76,7 @@ const ROUTES = [
       'top_10_holders_percentage_min', 'top_10_holders_percentage_max',
     ],
     network: 'networks',
+    slim: true,
   },
 ].map((r) => ({ ...r, parts: r.path.split('/').filter(Boolean) }));
 
@@ -183,6 +186,40 @@ function matchRoute(p) {
     if (ok) return { route, error, network, upstreamPath: '/' + parts.map(encodeURIComponent).join('/') };
   }
   return null;
+}
+
+// Image links are only passed on when they are plain https links, so the app never loads anything else.
+function imageUrl(value) {
+  if (typeof value !== 'string' || value.length > MAX_IMAGE_URL_CHARS) return null;
+  if (!/^https:\/\/[a-z0-9.-]+\/[\x21-\x7e]*$/i.test(value)) return null;
+  return value;
+}
+
+function shortText(value, max) {
+  if (typeof value !== 'string') return null;
+  const s = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  return s || null;
+}
+
+// Cuts each included token down to its id, name, symbol and image. Other kinds (dexes, networks)
+// are dropped. A token with no usable image gets no image_url field at all.
+function slimIncluded(included) {
+  const out = [];
+  for (const item of included) {
+    if (!item || item.type !== 'token' || typeof item.id !== 'string' || item.id.length > 260) continue;
+    const a = item.attributes || {};
+    const attributes = {};
+    const name = shortText(a.name, 80);
+    const symbol = shortText(a.symbol, 40);
+    const image = imageUrl(a.image_url);
+    if (typeof a.address === 'string' && a.address.length <= 200) attributes.address = a.address;
+    if (name) attributes.name = name;
+    if (symbol) attributes.symbol = symbol;
+    if (image) attributes.image_url = image;
+    out.push({ id: item.id, type: 'token', attributes });
+    if (out.length >= MAX_INCLUDED) break;
+  }
+  return out;
 }
 
 function parseNetworks(text) {
@@ -342,10 +379,16 @@ async function handleCoinGecko(event, match) {
     return json(status, { error: 'upstream_error', upstream_status: res.status });
   }
 
+  let parsed;
   try {
-    JSON.parse(text);
+    parsed = JSON.parse(text);
   } catch (e) {
     return json(502, { error: 'upstream_bad_response' });
+  }
+  // Pool lists asked with `include` carry a big "included" array. Keep only what the app shows.
+  if (match.route.slim && parsed && Array.isArray(parsed.included)) {
+    parsed.included = slimIncluded(parsed.included);
+    text = JSON.stringify(parsed);
   }
 
   if (cache.size >= MAX_CACHE_ENTRIES) {
@@ -507,6 +550,7 @@ exports.handler = async function handler(event) {
 
 // For local tests only.
 exports._parseNetworks = parseNetworks;
+exports._slimIncluded = slimIncluded;
 exports._reset = function reset() {
   cache.clear();
   hits.clear();

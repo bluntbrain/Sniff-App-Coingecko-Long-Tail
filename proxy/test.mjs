@@ -9,7 +9,7 @@ process.env.COINGECKO_API_KEY = 'test-coingecko-value';
 delete process.env.OPENROUTER_API_KEY;
 delete process.env.APP_SHARED_SECRET;
 
-const { handler, _reset, _parseNetworks } = require('./netlify/functions/api.js');
+const { handler, _reset, _parseNetworks, _slimIncluded } = require('./netlify/functions/api.js');
 
 const ADDR = 'So11111111111111111111111111111111111111112';
 const POOL = '58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2';
@@ -410,6 +410,69 @@ test('networks: the memory cache is kept per network', async () => {
   await req('/api/onchain/search/pools', { query: { query: 'x', network: 'eth' } });
   await req('/api/onchain/search/pools', { query: { query: 'x', network: 'all' } });
   assert.equal(calls.length, 3);
+});
+
+test('images: included tokens are cut down to id, name, symbol and image, and kept in the cache', async () => {
+  _reset();
+  calls = [];
+  const upstream = {
+    data: [{ id: 'solana_pool', type: 'pool', attributes: { name: 'TWO / SOL' } }],
+    included: [
+      {
+        id: 'solana_7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump',
+        type: 'token',
+        attributes: {
+          address: '7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump',
+          name: 'TwoStrangers',
+          symbol: 'TWO',
+          decimals: 6,
+          image_url: 'https://assets.geckoterminal.com/sje2wjw2pf30losm0bzis3h7mwup',
+          coingecko_coin_id: null,
+        },
+      },
+      { id: 'solana_noimage', type: 'token', attributes: { address: 'noimage', name: 'Plain', symbol: 'PLN', image_url: 'missing.png' } },
+      { id: 'solana_http', type: 'token', attributes: { name: 'Http', symbol: 'HTP', image_url: 'http://example.com/a.png' } },
+      { id: 'solana_script', type: 'token', attributes: { name: 'Js', symbol: 'JS', image_url: 'javascript:alert(1)' } },
+      { id: 'raydium', type: 'dex', attributes: { name: 'Raydium' } },
+    ],
+  };
+  nextResponse = new Response(JSON.stringify(upstream), { status: 200 });
+  const res = await req('/api/onchain/networks/solana/trending_pools', { query: { include: 'base_token' } });
+  nextResponse = null;
+  assert.equal(res.statusCode, 200);
+  assert.ok(calls[0].url.includes('include=base_token'));
+  const body = JSON.parse(res.body);
+  assert.deepEqual(body.data, upstream.data);
+  assert.equal(body.included.length, 4);
+  assert.deepEqual(body.included[0], {
+    id: 'solana_7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump',
+    type: 'token',
+    attributes: {
+      address: '7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump',
+      name: 'TwoStrangers',
+      symbol: 'TWO',
+      image_url: 'https://assets.geckoterminal.com/sje2wjw2pf30losm0bzis3h7mwup',
+    },
+  });
+  // No image, or one that is not a plain https link: the field is left out, never invented.
+  for (const item of body.included.slice(1)) assert.equal('image_url' in item.attributes, false);
+
+  const again = await req('/api/onchain/networks/solana/trending_pools', { query: { include: 'base_token' } });
+  assert.equal(again.headers['x-sniff-cache'], 'hit');
+  assert.equal(again.body, res.body);
+  assert.equal(calls.length, 1);
+
+  // Search and megafilter are slimmed the same way. A token's own page is passed on as it is.
+  for (const path of ['/api/onchain/search/pools', '/api/onchain/pools/megafilter']) {
+    nextResponse = new Response(JSON.stringify(upstream), { status: 200 });
+    const r = await req(path, { query: { query: 'x', include: 'base_token' } });
+    assert.equal(JSON.parse(r.body).included.length, 4);
+  }
+  nextResponse = new Response(JSON.stringify(upstream), { status: 200 });
+  const info = await req(`/api/onchain/networks/solana/tokens/${ADDR}/info`);
+  nextResponse = null;
+  assert.equal(JSON.parse(info.body).included.length, 5);
+  assert.deepEqual(_slimIncluded([null, 3, { type: 'token' }]), []);
 });
 
 let failed = 0;
