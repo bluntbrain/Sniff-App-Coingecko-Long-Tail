@@ -25,7 +25,8 @@ import drive
 from drive import SNIFF, WALLET, VERDICTS, dump, enter_pin_if_asked, find, finish, log, shell, shot, step, tap, texts, wait_for
 
 VIDEO = "/sdcard/sniff-demo.mp4"
-TIME_LIMIT = 175  # seconds. The hackathon allows up to 3 minutes.
+TIME_LIMIT = 175  # seconds. The hackathon allows up to 3 minutes; publishing adds a 1.5s held frame.
+SIGNED_IN_HOLD = 6  # seconds the signed-in screen stays up before the recording stops
 recorder = None
 started = 0.0
 
@@ -97,7 +98,7 @@ def demo():
     shell(f"am start -n {SNIFF}/.MainActivity")
     step("entry screen opens with the mascot", wait_for(40, text="Token address") is not None)
     shot("demo-entry")
-    pause(4)
+    pause(3)
 
     # 2. One tap: a real check on the example token, through the live proxy.
     step("tap Try an example", tap(contains="Try an example", scroll=False))
@@ -106,7 +107,7 @@ def demo():
     verdict = next((v for v in VERDICTS if v in seen), None)
     step("verdict on screen", verdict is not None, verdict or "")
     shot("demo-verdict")
-    pause(5)
+    pause(4)
 
     # 3. Scroll through the reasons, slowly, down to the attribution.
     found = False
@@ -128,13 +129,13 @@ def demo():
     step("Explore shows trending tokens", wait_for(40, contains="Trending on") is not None)
     step("Explore: Data by CoinGecko API on screen", wait_for(30, text="Data by CoinGecko API") is not None)
     shot("demo-explore")
-    pause(4)
+    pause(3)
     step("pick Ethereum in the chain filter", tap(text="Ethereum", scroll=False))
     step("Explore shows Ethereum", wait_for(40, text="Trending on Ethereum") is not None)
     shot("demo-explore-ethereum")
     pause(3)
     shell("input swipe 540 1600 540 900 700")
-    pause(3)
+    pause(2)
     shell("input swipe 540 900 540 1700 400")
     pause(1)
     step("leave Explore", tap(text="Back", scroll=False))
@@ -144,7 +145,7 @@ def demo():
     # 5. Wallet: connect, then sign the sign-in message, in the mock wallet.
     step("open the wallet screen", tap(text="Connect wallet", scroll=False))
     step("wallet screen shows", wait_for(20, text="Connect your wallet") is not None)
-    pause(3)
+    pause(2)
     step("tap Connect wallet", tap(text="Connect wallet"))
     step("mock wallet asks to connect", wait_for(40, rid=f"{WALLET}:id/btn_connect") is not None)
     step("wallet shows the Sniff identity", "Sniff" in " ".join(texts()))
@@ -161,15 +162,20 @@ def demo():
     seen = " ".join(texts())
     step("wallet shows the Sniff sign-in message", "Sniff wants you to sign in" in seen and "Nonce:" in seen)
     shot("demo-wallet-sign-request")
+    # Long enough to read "Site: sniff.bluntbrain.com" on the sheet before approving.
     pause(4)
     tap(rid=f"{WALLET}:id/btn_approve", scroll=False)
     enter_pin_if_asked(4)
     step("Sniff shows You're signed in", wait_for(40, text="You're signed in") is not None)
-    shot("demo-signed-in")
-    pause(5)
-
-    elapsed = time.time() - started
-    step("the flow fits in the recording", elapsed < TIME_LIMIT, f"{elapsed:.0f}s of {TIME_LIMIT}s")
+    # The most important frame: the signature is back in Sniff. No screenshot here, so
+    # nothing delays the hold. The recording stops right after it, on this screen.
+    reached = time.time() - started
+    pause(SIGNED_IN_HOLD)
+    step(
+        "the signed-in screen was held inside the recording",
+        reached + SIGNED_IN_HOLD < TIME_LIMIT - 2,
+        f"reached at {reached:.0f}s, held {SIGNED_IN_HOLD}s, limit {TIME_LIMIT}s",
+    )
 
 
 def main():
