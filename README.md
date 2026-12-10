@@ -226,7 +226,7 @@ Warm paper, chunky sticker cards, rounded headlines and one denim-blue button co
 | Background | `#fbf3e4` | `#1d1611` |
 | Surface | `#ffffff` | `#2a2019` |
 | Text | `#2b1d14` | `#f8ecdb` |
-| Primary | `#2d5bd7` | `#8db0ff` |
+| Primary | `#2d5bd7` | `#3a6be8` |
 | Safe | `#2e9e6a` | `#5fcb95` |
 | Careful | `#d99512` | `#f2c04e` |
 | Danger | `#d8432f` | `#f47b68` |

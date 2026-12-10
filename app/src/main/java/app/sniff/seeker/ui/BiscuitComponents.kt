@@ -90,33 +90,51 @@ fun BiscuitButton(
     val label = if (primary) colors.onPrimary else colors.text
     val buzz = rememberHaptic()
     val interactions = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
+    val fade = if (enabled) 1f else DISABLED_ALPHA
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .pressSquash(interactions)
-            .alpha(if (enabled) 1f else 0.55f)
-            .sticker(fill = fill, outline = colors.outline, radius = 16.dp, drop = 3.dp)
-            .clickable(
-                interactionSource = interactions,
-                indication = LocalIndication.current,
-                enabled = enabled,
-                role = Role.Button,
-            ) {
-                buzz(haptic)
-                onClick()
-            }
-            .defaultMinSize(minHeight = 52.dp)
-            .padding(PaddingValues(horizontal = 20.dp, vertical = 12.dp)),
-        contentAlignment = Alignment.Center,
+            .pressSquash(interactions),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = label,
-            textAlign = TextAlign.Center,
+        // The sticker fades when the button is off. The label on a primary button does not,
+        // so it stays readable on a dark page, where a faded label turns grey on dim blue.
+        Box(
+            Modifier
+                .matchParentSize()
+                .alpha(fade)
+                .sticker(fill = fill, outline = colors.outline, radius = 16.dp, drop = DROP),
         )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = DROP)
+                .clip(shape)
+                .clickable(
+                    interactionSource = interactions,
+                    indication = LocalIndication.current,
+                    enabled = enabled,
+                    role = Role.Button,
+                ) {
+                    buzz(haptic)
+                    onClick()
+                }
+                .defaultMinSize(minHeight = 52.dp)
+                .padding(PaddingValues(horizontal = 20.dp, vertical = 12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (primary) label else label.copy(alpha = fade),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
+
+private const val DISABLED_ALPHA = 0.55f
+private val DROP = 3.dp
 
 /** A small rounded label, like "CONNECTED". */
 @Composable
