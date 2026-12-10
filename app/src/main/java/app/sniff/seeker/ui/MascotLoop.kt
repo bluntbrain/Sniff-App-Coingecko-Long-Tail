@@ -8,14 +8,10 @@ import android.view.Surface
 import android.view.TextureView
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -41,10 +40,12 @@ import app.sniff.seeker.feel.motionAllowed
 import app.sniff.seeker.ui.theme.Biscuit
 
 /**
- * The mascot for a mood: a short silent looping video in a rounded card, with a still
- * poster under it while it loads. If the mood has no video yet, or the phone has
- * animations removed, the poster is shown. If it has no poster either, [fallback]
- * (the older still picture) is shown, breathing gently.
+ * The mascot for a mood: a short silent looping video, with a still poster under it
+ * while it loads. The art has the app's background colour painted into it, so it is
+ * drawn straight onto the screen with no card, border or backing colour, and its edges
+ * are faded into the background so no rectangle shows. If the phone has animations
+ * removed, the poster is shown. If a mood has no poster either, [fallback] (the older
+ * still picture) is shown, breathing gently.
  */
 @Composable
 fun MascotLoop(
@@ -54,7 +55,7 @@ fun MascotLoop(
     height: Dp = 232.dp,
 ) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = Biscuit.colors.isDark
     val loopId = remember(state, dark) { find(context, MascotAssets.loopNames(state, dark), "raw") }
     val posterId = remember(state, dark) { find(context, MascotAssets.posterNames(state, dark), "drawable") }
     val show = MascotAssets.show(hasLoop = loopId != 0, hasPoster = posterId != 0, motionAllowed = motionAllowed())
@@ -72,16 +73,32 @@ fun MascotLoop(
         return
     }
 
-    val colors = Biscuit.colors
-    val shape = RoundedCornerShape(28.dp)
-    // The art is 9:16 with empty space above and below. A 3:4 window keeps the whole puppy.
+    val bg = Biscuit.colors.bg
+    // The art is 9:16 with empty background above and below the puppy. This window shows
+    // the full width and the middle of the height, so the puppy stays large.
     Box(
         modifier
             .height(height)
-            .aspectRatio(3f / 4f)
-            .clip(shape)
-            .background(colors.surface)
-            .border(2.dp, colors.outline, shape),
+            .aspectRatio(MascotAssets.WINDOW_ASPECT)
+            .drawWithContent {
+                drawContent()
+                // Melt the four edges into the screen, in case a phone shows the video's
+                // background a shade off the real colour.
+                val fade = EDGE_FADE.toPx()
+                val clear = bg.copy(alpha = 0f)
+                drawRect(Brush.horizontalGradient(listOf(bg, clear), startX = 0f, endX = fade), size = Size(fade, size.height))
+                drawRect(
+                    Brush.horizontalGradient(listOf(clear, bg), startX = size.width - fade, endX = size.width),
+                    topLeft = Offset(size.width - fade, 0f),
+                    size = Size(fade, size.height),
+                )
+                drawRect(Brush.verticalGradient(listOf(bg, clear), startY = 0f, endY = fade), size = Size(size.width, fade))
+                drawRect(
+                    Brush.verticalGradient(listOf(clear, bg), startY = size.height - fade, endY = size.height),
+                    topLeft = Offset(0f, size.height - fade),
+                    size = Size(size.width, fade),
+                )
+            },
     ) {
         if (posterId != 0) {
             Image(
@@ -96,6 +113,8 @@ fun MascotLoop(
         }
     }
 }
+
+private val EDGE_FADE = 14.dp
 
 /** The first name that exists as a resource, or 0. */
 private fun find(context: Context, names: List<String>, type: String): Int =

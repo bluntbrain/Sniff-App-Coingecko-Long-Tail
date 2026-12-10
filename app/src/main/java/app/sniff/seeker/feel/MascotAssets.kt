@@ -24,7 +24,13 @@ enum class MascotShow { VIDEO, POSTER, FALLBACK }
  * simply falls back: loop, then poster, then the older still picture.
  */
 object MascotAssets {
-    /** Loop file names to try, best first. A dark version wins in dark mode if there is one. */
+    /** Width over height of the window the art is shown through (the art itself is 9:16). */
+    const val WINDOW_ASPECT = 3f / 4f
+
+    /**
+     * Loop file names to try, best first. Dark mode uses the dark file, whose background is
+     * the dark screen colour, and only falls back to the light one if it is missing.
+     */
     fun loopNames(state: MascotState, dark: Boolean): List<String> = names("loop", state, dark)
 
     fun posterNames(state: MascotState, dark: Boolean): List<String> = names("poster", state, dark)

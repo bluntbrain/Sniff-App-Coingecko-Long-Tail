@@ -63,11 +63,19 @@ class MascotAssetsTest {
         val wanted = MascotState.entries.flatMap {
             MascotAssets.loopNames(it, dark = true) + MascotAssets.posterNames(it, dark = true)
         }.toSet()
-        // Every file is one the code can reach, and every mood has both a loop and a poster.
+        // Every file is one the code can reach, and every mood has a loop and a poster
+        // for the light screen and for the dark screen.
         assertTrue((loops + posters).all { it in wanted })
         for (state in MascotState.entries) {
-            assertTrue(state.name, "loop_${state.key}" in loops)
-            assertTrue(state.name, "poster_${state.key}" in posters)
+            for (suffix in listOf("", "_dark")) {
+                assertTrue(state.name + suffix, "loop_${state.key}$suffix" in loops)
+                assertTrue(state.name + suffix, "poster_${state.key}$suffix" in posters)
+            }
+            // Dark mode picks the dark file first, light mode never does.
+            assertEquals("loop_${state.key}_dark", MascotAssets.loopNames(state, dark = true).first())
+            assertEquals("poster_${state.key}_dark", MascotAssets.posterNames(state, dark = true).first())
+            assertEquals(listOf("loop_${state.key}"), MascotAssets.loopNames(state, dark = false))
+            assertEquals(listOf("poster_${state.key}"), MascotAssets.posterNames(state, dark = false))
         }
         // Every loop has a still to fall back on.
         assertTrue(loops.all { it.replaceFirst("loop_", "poster_") in posters })
