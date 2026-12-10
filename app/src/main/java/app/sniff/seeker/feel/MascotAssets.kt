@@ -47,7 +47,7 @@ object MascotAssets {
 
     /** A check that failed. "Nothing there" problems get the empty basket, the rest the error puppy. */
     fun forProblem(kind: CheckProblemKind): MascotState = when (kind) {
-        CheckProblemKind.NOT_FOUND, CheckProblemKind.NOTHING_SHARED -> MascotState.EMPTY
+        CheckProblemKind.NOT_FOUND, CheckProblemKind.NOTHING_SHARED, CheckProblemKind.NOT_A_TOKEN -> MascotState.EMPTY
         else -> MascotState.ERROR
     }
 

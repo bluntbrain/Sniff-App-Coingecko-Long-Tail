@@ -92,14 +92,16 @@ object TokenParser {
      * "MONERO / SOL" in the list for SOL. Those describe the other coin. So we judge from
      * pools where [address] is the base token, and only fall back to all pools if there are none.
      */
-    fun parsePools(body: String, address: String): PoolsPart? {
+    fun parsePools(body: String, address: String, network: String = Networks.SOLANA): PoolsPart? {
         val data: JSONArray = try {
             JSONObject(body).optJSONArray("data") ?: return null
         } catch (e: JSONException) {
             return null
         }
         val pools = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
-        val asBase = pools.filter { baseTokenId(it) == "solana_$address" }
+        // Hex addresses are written in lower case in these ids, whatever capitals were pasted.
+        val wanted = "${network}_$address"
+        val asBase = pools.filter { baseTokenId(it).equals(wanted, ignoreCase = address.startsWith("0x")) }
         val quoteSideOnly = asBase.isEmpty() && pools.isNotEmpty()
         val attrs = (if (quoteSideOnly) pools else asBase).mapNotNull { it.optJSONObject("attributes") }
 

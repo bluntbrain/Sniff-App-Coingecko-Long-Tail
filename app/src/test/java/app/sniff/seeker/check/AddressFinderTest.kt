@@ -27,6 +27,17 @@ class AddressFinderTest {
     }
 
     @Test
+    fun `finds a 0x address, bare or inside a link`() {
+        val pepe = "0x6982508145454Ce325dDbE47a25d4ec3d2311933"
+        assertEquals(pepe, AddressFinder.find(pepe))
+        assertEquals(pepe, AddressFinder.find("https://etherscan.io/token/$pepe#balances"))
+        assertEquals(pepe, AddressFinder.find("CA: $pepe 🚀"))
+        // Whichever address comes first in the text wins.
+        assertEquals(pepe, AddressFinder.find("$pepe or $bonk"))
+        assertEquals(bonk, AddressFinder.find("$bonk or $pepe"))
+    }
+
+    @Test
     fun `text without an address gives null`() {
         assertNull(AddressFinder.find(""))
         assertNull(AddressFinder.find("check out this coin, it's going to the moon"))
@@ -35,7 +46,9 @@ class AddressFinderTest {
         assertNull(AddressFinder.find("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"))
         assertNull(AddressFinder.find("abcdefghijkmnopqrstuvwxyzabcdefgh"))
         // An Ethereum address has characters Solana addresses never use.
-        assertNull(AddressFinder.find("0x6982508145454Ce325dDbE47a25d4ec3d2311933"))
+        // A transaction hash is 0x and 64 hex digits: not an address.
+        assertNull(AddressFinder.find("0x" + "ab".repeat(32)))
+        assertNull(AddressFinder.find("0x6982508145454Ce325dDbE47a25d4ec3d231193"))
     }
 
     @Test

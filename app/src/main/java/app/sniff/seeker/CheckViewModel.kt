@@ -8,11 +8,14 @@ import androidx.lifecycle.viewModelScope
 import app.sniff.seeker.check.AddressFinder
 import app.sniff.seeker.check.Alternative
 import app.sniff.seeker.check.AlternativesFinder
+import app.sniff.seeker.check.ChainDetector
 import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.CheckOutcome
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.check.Explainer
 import app.sniff.seeker.check.HttpProxyClient
+import app.sniff.seeker.check.NetworkHit
+import app.sniff.seeker.check.Networks
 import app.sniff.seeker.check.TokenChecker
 import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Verdict
@@ -34,6 +37,8 @@ data class CheckUiState(
     val alternatives: List<Alternative> = emptyList(),
     /** One plain sentence about the verdict. Null until it arrives, or if it never does. */
     val sentence: String? = null,
+    /** Set when the address is a token on several networks and the person has to pick one. */
+    val choices: List<NetworkHit>? = null,
 )
 
 class CheckViewModel : ViewModel() {
@@ -64,13 +69,26 @@ class CheckViewModel : ViewModel() {
     fun check() {
         if (_state.value.loading) return
         val input = this.input
-        _state.update { it.copy(loading = true, problem = null, alternatives = emptyList(), sentence = null) }
+        run { checker.check(input) }
+    }
+
+    /** Checks the address on one network: a row picked on Explore, or a choice between networks. */
+    fun checkOn(network: String, address: String) {
+        job?.cancel()
+        input = address
+        _state.update { CheckUiState(input = address) }
+        run { checker.checkOn(network, address) }
+    }
+
+    private fun run(check: suspend () -> CheckOutcome) {
+        _state.update { it.copy(loading = true, problem = null, alternatives = emptyList(), sentence = null, choices = null) }
         job = viewModelScope.launch {
-            val outcome = checker.check(input)
+            val outcome = check()
             _state.update {
                 when (outcome) {
                     is CheckOutcome.Found -> it.copy(loading = false, report = outcome.report)
                     is CheckOutcome.Failed -> it.copy(loading = false, problem = outcome.problem)
+                    is CheckOutcome.Choose -> it.copy(loading = false, choices = outcome.hits)
                 }
             }
             if (outcome is CheckOutcome.Found) loadExtras(outcome.report)
@@ -83,7 +101,8 @@ class CheckViewModel : ViewModel() {
             val sentence = explainer.explain(report)
             _state.update { if (it.report === report) it.copy(sentence = sentence) else it }
         }
-        if (report.verdict != Verdict.SAFE) {
+        // The suggestions are Solana tokens, so they are only offered next to a Solana token.
+        if (report.verdict != Verdict.SAFE && report.facts.network == Networks.SOLANA) {
             launch {
                 val found = alternatives.find(exclude = report.facts.address)
                 _state.update { if (it.report === report) it.copy(alternatives = found) else it }
@@ -125,6 +144,6 @@ class CheckViewModel : ViewModel() {
     }
 
     private companion object {
-        const val MAX_INPUT = 64
+        const val MAX_INPUT = ChainDetector.MAX_CHARS
     }
 }

@@ -147,7 +147,7 @@ private fun ScanLayout(
 
             if (granted) {
                 Text(
-                    "Point the camera at a QR code with a Solana token address.",
+                    "Point the camera at a QR code with a token address.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.muted,
                     textAlign = TextAlign.Center,

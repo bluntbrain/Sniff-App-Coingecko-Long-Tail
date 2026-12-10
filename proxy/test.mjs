@@ -300,7 +300,7 @@ test('oversized paths, queries and bad addresses are refused before any upstream
   assert.equal((await req('/api/' + 'a'.repeat(300))).statusCode, 400);
   assert.equal((await req(`/api/onchain/networks/solana/tokens/${'1'.repeat(45)}/info`)).statusCode, 400);
   assert.equal((await req('/api/onchain/networks/solana/tokens/0OIl0OIl0OIl0OIl0OIl0OIl0OIl0OIl0OIl/info')).statusCode, 400);
-  assert.equal((await req('/api/onchain/search/pools', { query: { query: 'x'.repeat(65) } })).statusCode, 400);
+  assert.equal((await req('/api/onchain/search/pools', { query: { query: 'x'.repeat(129) } })).statusCode, 400);
   assert.equal((await req('/api/onchain/search/pools', { query: { query: 'bonk' } })).statusCode, 200);
   const fat = {};
   for (const k of ['sort', 'include', 'dexes', 'checks', 'reserve_in_usd_min', 'reserve_in_usd_max', 'fdv_usd_min']) fat[k] = 'a'.repeat(100);

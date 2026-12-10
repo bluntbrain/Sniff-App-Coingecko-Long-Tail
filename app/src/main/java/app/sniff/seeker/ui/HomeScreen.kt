@@ -36,6 +36,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import app.sniff.seeker.CheckUiState
 import app.sniff.seeker.R
 import app.sniff.seeker.check.CheckMessages
+import app.sniff.seeker.check.NetworkChoice
+import app.sniff.seeker.check.NetworkHit
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.LoadingDots
@@ -66,6 +69,7 @@ fun HomeScreen(
     onPaste: () -> Unit,
     onScan: () -> Unit,
     onExplore: () -> Unit,
+    onPickNetwork: (NetworkHit) -> Unit,
     onCheck: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenAttribution: () -> Unit,
@@ -122,7 +126,7 @@ fun HomeScreen(
                     text = if (state.loading) {
                         "Checking this token's pools and trading. This takes a few seconds."
                     } else {
-                        "Paste a Solana token address and Sniff will check the basics."
+                        "Paste a token address from Solana, Ethereum or another chain and Sniff will check the basics."
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.muted,
@@ -132,6 +136,34 @@ fun HomeScreen(
             }
 
             state.problem?.let { ProblemNote(it) }
+
+            state.choices?.let { hits ->
+                StickerCard(fill = colors.carefulSoft) {
+                    Text(
+                        "This address is a token on ${hits.size} chains",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.text,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "The same address can be a different token on each chain. Pick the one you mean.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.muted,
+                    )
+                    hits.take(NetworkChoice.MAX).forEach { hit ->
+                        Spacer(Modifier.height(12.dp))
+                        BiscuitButton(
+                            text = NetworkChoice.label(hit),
+                            onClick = { onPickNetwork(hit) },
+                            enabled = !state.loading,
+                            primary = false,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Attribution(onOpenAttribution)
+                }
+            }
 
             StickerCard {
                 Text("Token address", style = MaterialTheme.typography.titleLarge, color = colors.text)
@@ -266,11 +298,11 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 @Preview(name = "Home")
 @Composable
 private fun HomePreview() = SniffTheme(darkTheme = false) {
-    HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {}, {})
+    HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Home, problem, dark")
 @Composable
 private fun HomeProblemPreview() = SniffTheme(darkTheme = true) {
-    HomeScreen(CheckUiState(input = "abc", problem = CheckMessages.badAddress()), null, {}, {}, {}, {}, {}, {}, {})
+    HomeScreen(CheckUiState(input = "abc", problem = CheckMessages.badAddress()), null, {}, {}, {}, {}, {}, {}, {}, {})
 }

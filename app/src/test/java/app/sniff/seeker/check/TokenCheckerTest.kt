@@ -92,7 +92,7 @@ class TokenCheckerTest {
 
     @Test
     fun `a bad address is caught before any request`() {
-        for (bad in listOf("", "hello", "0x1234567890abcdef1234567890abcdef12345678", Fixtures.ADDRESS + "0", "a".repeat(45))) {
+        for (bad in listOf("", "hello", "two words here", "abc/def/ghi", "0x12/../key", "a".repeat(129))) {
             assertEquals(bad, CheckProblemKind.BAD_ADDRESS, problem(check(bad)))
         }
         assertTrue(requests.isEmpty())
@@ -173,6 +173,7 @@ class TokenCheckerTest {
         val all = listOf(
             CheckMessages.badAddress(), CheckMessages.notFound(), CheckMessages.rateLimited(),
             CheckMessages.offline(), CheckMessages.server(), CheckMessages.nothingShared(),
+            CheckMessages.notFound("Ethereum"), CheckMessages.notFoundAnywhere(), CheckMessages.bitcoinAddress(),
         )
         assertEquals(CheckProblemKind.entries.toSet(), all.map { it.kind }.toSet())
         for (p in all) {

@@ -8,6 +8,8 @@ import java.time.Instant
  */
 data class TokenFacts(
     val address: String,
+    /** CoinGecko's id for the network the token is on, for example "solana" or "eth". */
+    val network: String = Networks.SOLANA,
     val name: String? = null,
     val symbol: String? = null,
     /** True or false only when the response said so. */

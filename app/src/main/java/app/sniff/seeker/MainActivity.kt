@@ -179,6 +179,7 @@ class MainActivity : ComponentActivity() {
                             onInputChange = checkViewModel::onInputChange,
                             onPaste = { clipboardText()?.let(checkViewModel::onPaste) },
                             onScan = { showScan = true },
+                            onPickNetwork = { hit -> checkViewModel.checkOn(hit.network, hit.address) },
                             onExplore = {
                                 showExplore = true
                                 exploreViewModel.open()

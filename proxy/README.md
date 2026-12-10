@@ -74,7 +74,7 @@ The same verdict and reasons are answered from memory for 10 minutes without ask
 - `/api/explain`: 6 per minute per IP, and 60 fresh questions per minute from everyone together.
 - Over a limit gives `429 {"error":"rate_limited"}` with a `Retry-After` header in seconds.
 - The limits live in memory, per function instance, so they are soft: a new or second instance starts counting from zero. There is no shared secret in the app, because it could be pulled out of the APK.
-- Paths over 200 characters, search text over 64 characters and forwarded query strings over 600 characters are rejected with 400.
+- Paths over 200 characters, search text over 128 characters and forwarded query strings over 600 characters are rejected with 400.
 - GET requests with a body are rejected.
 - CORS allows any origin.
 - Upstream error bodies are never passed through. Errors come back as short codes like `upstream_error`.

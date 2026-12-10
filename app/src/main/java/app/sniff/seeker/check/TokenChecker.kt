@@ -8,13 +8,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
-enum class CheckProblemKind { NOTHING_SHARED, BAD_ADDRESS, NOT_FOUND, RATE_LIMITED, OFFLINE, SERVER }
+enum class CheckProblemKind { NOTHING_SHARED, BAD_ADDRESS, NOT_FOUND, NOT_A_TOKEN, RATE_LIMITED, OFFLINE, SERVER }
 
 data class CheckProblem(val kind: CheckProblemKind, val title: String, val body: String)
 
 sealed interface CheckOutcome {
     data class Found(val report: TokenReport) : CheckOutcome
     data class Failed(val problem: CheckProblem) : CheckOutcome
+
+    /** The address is a token on more than one network. The person picks, Sniff does not guess. */
+    data class Choose(val hits: List<NetworkHit>) : CheckOutcome
 }
 
 object SolanaAddress {
@@ -28,12 +31,38 @@ class TokenChecker(
     private val client: ProxyClient,
     private val now: () -> Instant = Instant::now,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val resolver: NetworkResolver = NetworkResolver(client, io),
 ) {
+    /**
+     * Checks whatever was pasted. A Solana address goes straight to Solana, as it always
+     * has. Anything else is first looked up to find which network it is a token on.
+     */
     suspend fun check(input: String): CheckOutcome {
-        val address = input.trim()
-        if (!SolanaAddress.isValid(address)) return CheckOutcome.Failed(CheckMessages.badAddress())
+        val text = input.trim()
+        return when (val kind = ChainDetector.detect(text)) {
+            is AddressKind.Solana -> checkOn(Networks.SOLANA, kind.address)
+            is AddressKind.Bitcoin -> CheckOutcome.Failed(CheckMessages.bitcoinAddress())
+            is AddressKind.Evm -> lookUp(kind.address)
+            is AddressKind.Other -> lookUp(kind.address)
+            AddressKind.Invalid -> CheckOutcome.Failed(CheckMessages.badAddress())
+        }
+    }
 
-        val base = "/api/onchain/networks/solana/tokens/$address"
+    private suspend fun lookUp(address: String): CheckOutcome =
+        when (val found = resolver.resolve(address)) {
+            is Resolution.Failed -> CheckOutcome.Failed(found.problem)
+            Resolution.NotFound -> CheckOutcome.Failed(CheckMessages.notFoundAnywhere())
+            is Resolution.Found ->
+                if (found.hits.size == 1) checkOn(found.hits[0].network, found.hits[0].address)
+                else CheckOutcome.Choose(found.hits)
+        }
+
+    /** Checks [address] as a token on one known network. */
+    suspend fun checkOn(network: String, address: String): CheckOutcome {
+        val valid = if (network == Networks.SOLANA) SolanaAddress.isValid(address) else ChainDetector.detect(address) != AddressKind.Invalid
+        if (!valid || !NETWORK_ID.matches(network)) return CheckOutcome.Failed(CheckMessages.badAddress())
+
+        val base = "/api/onchain/networks/$network/tokens/$address"
         val fetched = coroutineScope {
             listOf("$base/info", base, "$base/pools", "$base/top_holders")
                 .map { path -> async { fetch(path) } }
@@ -51,17 +80,17 @@ class TokenChecker(
                 when {
                     all.any { it.status == 429 } -> CheckMessages.rateLimited()
                     main.any { it.status == 400 } -> CheckMessages.badAddress()
-                    main.any { it.status == 404 } -> CheckMessages.notFound()
+                    main.any { it.status == 404 } -> CheckMessages.notFound(Networks.name(network))
                     main.all { it.networkFailed } -> CheckMessages.offline()
                     else -> CheckMessages.server()
                 },
             )
         }
 
-        val poolsPart = pools.okBody()?.let { TokenParser.parsePools(it, address) }
+        val poolsPart = pools.okBody()?.let { TokenParser.parsePools(it, address, network) }
         // Holder data is optional: CoinGecko does not have it for every token.
         val holdersPart = holders.okBody()?.let(TokenParser::parseHolders)
-        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart)
+        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart).copy(network = network)
         return CheckOutcome.Found(VerdictRules.judge(facts, now()))
     }
 
@@ -78,25 +107,44 @@ class TokenChecker(
             Fetched(null, null)
         }
     }
+
+    private companion object {
+        val NETWORK_ID = Regex("^[a-z0-9][a-z0-9_-]{0,49}$")
+    }
 }
 
 object CheckMessages {
     fun badAddress() = CheckProblem(
         CheckProblemKind.BAD_ADDRESS,
         "That doesn't look like a token address",
-        "A Solana token address is 32 to 44 letters and numbers. Copy it again and paste the whole thing.",
+        "Sniff reads token addresses from Solana, Ethereum and the other chains CoinGecko covers. Copy the address again and paste the whole thing.",
     )
 
     fun nothingShared() = CheckProblem(
         CheckProblemKind.NOTHING_SHARED,
         "Sniff couldn't find a token address in that",
-        "Share or scan something that contains a Solana token address, or paste the address here.",
+        "Share or scan something that contains a token address, or paste the address here.",
     )
 
-    fun notFound() = CheckProblem(
+    fun notFound(chain: String = "Solana") = CheckProblem(
         CheckProblemKind.NOT_FOUND,
         "Sniff couldn't find that token",
-        "CoinGecko has no data for this address on Solana. Check the address, or it may be too new to show up yet.",
+        "CoinGecko has no data for this address on $chain. Check the address, or it may be too new to show up yet.",
+    )
+
+    /** The lookup across every network came back with nothing, so no check was run. */
+    fun notFoundAnywhere() = CheckProblem(
+        CheckProblemKind.NOT_FOUND,
+        "Not enough data to check this",
+        "CoinGecko shows no trading pool for this address on any chain it covers, so Sniff has nothing to judge. " +
+            "It may be a wallet and not a token, or too new to show up yet.",
+    )
+
+    fun bitcoinAddress() = CheckProblem(
+        CheckProblemKind.NOT_A_TOKEN,
+        "That's a Bitcoin wallet address",
+        "Bitcoin has no token contracts or trading pools in CoinGecko's on-chain data, so there is nothing here for Sniff to check. " +
+            "Paste a token's contract address from Solana, Ethereum or another chain.",
     )
 
     fun rateLimited() = CheckProblem(

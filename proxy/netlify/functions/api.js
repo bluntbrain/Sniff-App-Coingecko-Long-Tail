@@ -22,7 +22,7 @@ const TTL_EXPLAIN = 600; // seconds, same verdict and reasons give the same sent
 const MAX_EXPLAIN_CACHE = 100;
 const MAX_PATH_CHARS = 200;
 const MAX_QUERY_CHARS = 600; // all forwarded query values together
-const MAX_SEARCH_CHARS = 64;
+const MAX_SEARCH_CHARS = 128; // long enough for the longest token address the app sends
 const MAX_CACHE_ENTRIES = 200;
 const MAX_RATE_ENTRIES = 5000;
 
