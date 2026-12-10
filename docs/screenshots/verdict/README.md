@@ -1,4 +1,6 @@
-# cirBTC result screen, before and after the verdict rebuild
+# Result screen renders
+
+## cirBTC, before and after the verdict rebuild
 
 Both pictures are the real result screen drawn by the app's own code in the screenshot
 test (Robolectric and Roborazzi, 360 x 1500 dp). They are not from an emulator or a phone.
@@ -20,3 +22,16 @@ To draw the "after" picture again:
     ./gradlew testDebugUnitTest -Pscreenshots --tests '*ScreenshotTest.resultDangerCirBtcTop'
 
 It is written to `app/build/screenshots/verdict-cirbtc-after.png`.
+
+## The waived state
+
+Drawn the same way, by master, from answers saved from the live proxy on 10 December 2026
+(the coin pages and all of Bonk at about 15:15 UTC, USDC on Solana at about 15:03 UTC).
+
+| File | Test in `ScreenshotTest.kt` | What it says |
+| --- | --- | --- |
+| `verdict-bonk-ratio-waived.png` | `resultWaivedRatioBonk` | Caution. One boxed row: "Waived: pool money against market cap, not counted". Pools $1.3M, 0.8% of a $165.6M market cap, CoinGecko rank #161 |
+| `verdict-usdc-solana-mint-freeze-waived.png` | `resultWaivedStablecoinUsdcSolana` | Danger, for one red flag: none of the main pool's liquidity is locked. Two boxed rows: mint and freeze control waived as a stablecoin, and the market cap ratio waived at rank #4 |
+
+A waived row is a hollow ring in a boxed row. A check that did not run is a grey dot. Only a
+check that came back clear is green.
