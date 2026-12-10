@@ -187,6 +187,11 @@ class ScreenshotTest {
     fun resultDangerCirBtcDark() =
         verdictShot("6-result-danger-cirbtc-dark", "arc", "0x171a4217b86a807a64eb94757db6849fb4bdbaa0", "cirbtc", dark = true)
 
+    /** The top of the same screen: the verdict card and the first reasons. Kept in docs/screenshots/verdict. */
+    @Test
+    @Config(sdk = [35], qualifiers = VERDICT_TOP)
+    fun resultDangerCirBtcTop() = verdictShot("verdict-cirbtc-after", "arc", "0x171a4217b86a807a64eb94757db6849fb4bdbaa0", "cirbtc")
+
     @Test
     @Config(sdk = [35], qualifiers = VERY_TALL)
     fun resultPassClaudia() = verdictShot("7-result-pass-claudia", "solana", "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM", "claudia")
@@ -194,6 +199,7 @@ class ScreenshotTest {
 
 private const val PHONE = "w360dp-h800dp-xxhdpi"
 private const val TALL = "w360dp-h2300dp-xxhdpi"
+private const val VERDICT_TOP = "w360dp-h1500dp-xxhdpi"
 private const val VERY_TALL = "w360dp-h3400dp-xxhdpi"
 private const val SMALL = "w360dp-h640dp-xxhdpi"
 private const val WIDE = "w412dp-h915dp-420dpi"
