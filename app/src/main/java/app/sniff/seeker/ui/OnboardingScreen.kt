@@ -5,25 +5,21 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +30,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -74,58 +71,64 @@ fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .background(colors.bg),
-        contentAlignment = Alignment.TopCenter,
     ) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            Box(Modifier.fillMaxSize()) {
+                // The art is 9:16. It fills the width from the top edge, so a taller phone
+                // never cuts its sides. Any gap left below is under the scrim.
+                Image(
+                    painter = painterResource(ART[page]),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillWidth,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // Bottom scrim in the screen colour: clear over the art, solid under the words.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to colors.bg.copy(alpha = 0f),
+                                Onboarding.SCRIM_START to colors.bg.copy(alpha = 0f),
+                                Onboarding.SCRIM_SOLID to colors.bg.copy(alpha = 0.94f),
+                                1f to colors.bg,
+                            ),
+                        ),
+                )
+                Text(
+                    text = slides[page],
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.text,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .widthIn(max = 440.dp)
+                        .padding(start = 24.dp, end = 24.dp, bottom = CONTROLS_HEIGHT)
+                        .semantics { heading() },
+                )
+            }
+        }
+
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            if (!last) PillButton("Skip", onClick = onDone)
+        }
+
         Column(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .widthIn(max = 440.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 16.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .height(48.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (!last) PillButton("Skip", onClick = onDone)
-            }
-
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { page ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    val shape = RoundedCornerShape(28.dp)
-                    Image(
-                        painter = painterResource(ART[page]),
-                        contentDescription = null,
-                        // The art is tall with empty space above and below. Show the middle.
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(shape)
-                            .border(2.dp, colors.outline, shape),
-                    )
-                    Text(
-                        text = slides[page],
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.text,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
-            }
-
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -144,33 +147,39 @@ fun OnboardingScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                             .height(10.dp)
                             .width(width)
                             .clip(CircleShape)
-                            .background(if (i == pager.currentPage) colors.primary else colors.outline.copy(alpha = 0.3f)),
+                            .background(if (i == pager.currentPage) colors.primary else colors.text.copy(alpha = 0.3f)),
                     )
                 }
             }
 
-            Box(Modifier.padding(horizontal = 20.dp)) {
-                if (last) {
-                    BiscuitButton("Get started", onClick = onDone, haptic = HapticEvent.CONFIRM)
-                } else {
-                    BiscuitButton(
-                        "Next",
-                        onClick = {
-                            scope.launch {
-                                val next = pager.currentPage + 1
-                                if (moving) pager.animateScrollToPage(next) else pager.scrollToPage(next)
-                            }
-                        },
-                    )
-                }
+            if (last) {
+                BiscuitButton("Get started", onClick = onDone, haptic = HapticEvent.CONFIRM)
+            } else {
+                BiscuitButton(
+                    "Next",
+                    onClick = {
+                        scope.launch {
+                            val next = pager.currentPage + 1
+                            if (moving) pager.animateScrollToPage(next) else pager.scrollToPage(next)
+                        }
+                    },
+                )
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
+/** Room kept under the words for the page dots and the button. */
+private val CONTROLS_HEIGHT = 132.dp
+
 @Preview(name = "Onboarding")
 @Composable
 private fun OnboardingPreview() = SniffTheme(darkTheme = false) {
+    OnboardingScreen(onDone = {})
+}
+
+@Preview(name = "Onboarding dark")
+@Composable
+private fun OnboardingDarkPreview() = SniffTheme(darkTheme = true) {
     OnboardingScreen(onDone = {})
 }

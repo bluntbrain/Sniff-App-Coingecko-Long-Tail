@@ -11,6 +11,14 @@ object Onboarding {
     )
 
     /**
+     * The scrim over each full-screen picture, as fractions of the screen height from the
+     * top: clear down to [SCRIM_START], then fading to nearly solid at [SCRIM_SOLID].
+     * The art sits in the top half of each picture, so it stays clear of the scrim.
+     */
+    const val SCRIM_START = 0.5f
+    const val SCRIM_SOLID = 0.72f
+
+    /**
      * Shown once, on a normal launch. Someone who opens Sniff by sharing a token to it
      * wants the check, so they get the slides on a later launch instead.
      */

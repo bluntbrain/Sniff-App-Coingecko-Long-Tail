@@ -98,7 +98,8 @@ class MainActivity : ComponentActivity() {
                                 Onboarding.markSeen(this)
                                 showOnboarding = false
                             },
-                            modifier = screen,
+                            // Full screen: the picture runs under the status and navigation bars.
+                            modifier = Modifier,
                         )
 
                         showWallet -> {
