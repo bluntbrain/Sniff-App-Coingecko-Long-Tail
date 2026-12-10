@@ -56,13 +56,13 @@ class CoverageTest {
         assertEquals(5, client.asked.size)
         assertNull(Coverage.holdersGap(facts))
         assertNull(Coverage.dipGap(facts))
-        // The spec's rule: pool money under 2% of market cap is a red flag, on a big listed token too.
-        assertEquals(Verdict.DANGER, report.verdict)
-        assertEquals("1 red flag in 10 of 12 checks. One is enough. Not run: mint and freeze control and developer wallet.", report.headline)
-        assertEquals(
-            "Its pools hold about \$11.9M, only 0.8% of its \$1.5B market cap. Holders couldn't sell much without moving the price.",
-            report.reasons.first().text,
-        )
+        // Pepe is big and listed, so its pools being small next to its market cap is a note, not a red flag.
+        assertTrue(VerdictRules.isBigListed(facts))
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertEquals("2 cautions and no red flags in 10 of 12 checks. Not run: mint and freeze control and developer wallet.", report.headline)
+        val ratio = report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }
+        assertEquals(ReasonTone.NEUTRAL, ratio.tone)
+        assertEquals("Its pools hold about \$11.9M, 0.8% of its \$1.5B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.", ratio.text)
         assertTrue(report.reasons.any { it.text == "Top 10 wallets excluding identified pools: 37.6%. That's a lot in few hands." })
         assertTrue(DipCheck.of(facts).level != DipLevel.UNKNOWN)
     }
@@ -99,7 +99,7 @@ class CoverageTest {
         // The missing part is named as not run. It is never read as a pass or as zero.
         assertTrue(report.enoughData)
         assertEquals(
-            "1 red flag in 8 of 12 checks. One is enough. Not run: top 10 wallets, biggest wallet, mint and freeze control and developer wallet.",
+            "2 cautions and no red flags in 8 of 12 checks. Not run: top 10 wallets, biggest wallet, mint and freeze control and developer wallet.",
             report.headline,
         )
         assertEquals("Top holders aren't in CoinGecko's data for this chain.", report.reasons.single { it.check == Check.TOP10 }.text)

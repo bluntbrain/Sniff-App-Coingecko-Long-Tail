@@ -30,6 +30,22 @@ object VerdictRules {
     /** Pool money as a share of market cap. */
     const val LIQUIDITY_VS_CAP_RED_PCT = 2.0
 
+    /**
+     * A big listed token: CoinGecko lists it and it has at least this much in its pools. Such a
+     * token trades mostly on exchanges, so its on-chain pools are small next to its market cap,
+     * and that one comparison is not held against it. Every other check runs on it as on any token.
+     *
+     * Both parts must be known to be true. If the listing or the pool money is missing, the
+     * token is not big and listed, so a missing signal never excuses anything.
+     */
+    const val BIG_LISTED_LIQUIDITY_USD = 250_000.0
+
+    fun isBigListed(facts: TokenFacts): Boolean {
+        val listed = facts.coinId != null || facts.listedOnCoinGecko == true
+        val liquidity = facts.liquidityUsd ?: return false
+        return listed && liquidity >= BIG_LISTED_LIQUIDITY_USD
+    }
+
     /** Locked liquidity in the main pool: 0 is a red flag, anything under this a caution. */
     const val LOCKED_CLEAR_PCT = 90.0
 
@@ -226,7 +242,14 @@ object VerdictRules {
         }
         if (usd == null) return unknown(Check.LIQUIDITY_VS_CAP, "No pool money figure to compare with its market cap.")
         val pct = usd / cap * 100
-        return if (pct < LIQUIDITY_VS_CAP_RED_PCT) {
+        return if (pct < LIQUIDITY_VS_CAP_RED_PCT && isBigListed(facts)) {
+            Reason(
+                ReasonTone.NEUTRAL,
+                "Its pools hold about ${usd(usd)}, ${smallPercent(pct)}% of its ${usd(cap)} market cap. " +
+                    "A big listed token trades mostly on exchanges, so this isn't counted against it.",
+                Check.LIQUIDITY_VS_CAP,
+            )
+        } else if (pct < LIQUIDITY_VS_CAP_RED_PCT) {
             red(
                 Check.LIQUIDITY_VS_CAP,
                 "Its pools hold about ${usd(usd)}, only ${smallPercent(pct)}% of its ${usd(cap)} market cap. Holders couldn't sell much without moving the price.",

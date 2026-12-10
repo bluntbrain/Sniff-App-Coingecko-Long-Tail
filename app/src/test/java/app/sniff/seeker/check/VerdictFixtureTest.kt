@@ -168,4 +168,46 @@ class VerdictFixtureTest {
         // "BABYBONK" and "DOBO" are in the same answer. Neither is the ticker "BON".
         assertEquals(TickerSearch(null), TokenParser.parseTickerSearch(body, "BON"))
     }
+
+    // USDT on Ethereum and USDC on Solana, saved from the live proxy on 10 December 2026 at about 15:03 UTC.
+
+    @Test
+    fun `USDT on Ethereum is no longer danger for its pools being small next to its market cap`() {
+        val report = report("usdt-eth", "eth", "0xdac17f958d2ee523a2206206994597c13d831ec7")
+        assertTrue(VerdictRules.isBigListed(report.facts))
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertEquals(
+            "3 cautions and no red flags in 10 of 12 checks. Not run: mint and freeze control and developer wallet.",
+            report.headline,
+        )
+        assertEquals(
+            listOf(
+                "WARN: Top 10 wallets excluding identified pools: 46.2%. That's a lot in few hands.",
+                "WARN: One wallet that isn't an identified pool holds 18.9%.",
+                "WARN: CoinGecko doesn't say whether the liquidity in its main pool is locked.",
+                "UNKNOWN: CoinGecko has no mint or freeze data for this token.",
+                "UNKNOWN: CoinGecko doesn't name a developer wallet for this token.",
+                "NEUTRAL: Its pools hold about \$297M, 0.2% of its \$172.9B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.",
+            ),
+            report.lines().take(6),
+        )
+    }
+
+    @Test
+    fun `USDC on Solana loses the market cap red flag and keeps the two that are about its contract and pool`() {
+        val report = report("usdc-solana", "solana", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")
+        assertTrue(VerdictRules.isBigListed(report.facts))
+        val ratio = report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }
+        assertEquals(ReasonTone.NEUTRAL, ratio.tone)
+        assertEquals("Its pools hold about \$298.1M, 0.4% of its \$69.8B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.", ratio.text)
+        // Circle can mint and freeze USDC, and the main pool's liquidity is not locked. Those rules are unchanged.
+        assertEquals(Verdict.DANGER, report.verdict)
+        assertEquals(
+            listOf(
+                "Someone can still mint new tokens and freeze holders' tokens.",
+                "None of the liquidity in its main pool is locked. Whoever added it can take it out.",
+            ),
+            report.reasons.filter { it.tone == ReasonTone.BAD }.map { it.text },
+        )
+    }
 }

@@ -64,9 +64,10 @@ class LiveFixtureTest {
         assertEquals(40.96, facts.top10HolderPct!!, 0.01)
         assertEquals(10, facts.topHolders.size)
         val report = VerdictRules.judge(facts, now)
-        // Bonk's pools hold under 2% of its market cap, which the rules count as a red flag.
-        assertEquals(Verdict.DANGER, report.verdict)
-        assertEquals("1 red flag in 11 of 12 checks. One is enough. Not run: honeypot.", report.headline)
+        // Bonk is big and listed, so its pools being under 2% of its market cap is a note, not a red flag.
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertEquals("2 cautions and no red flags in 11 of 12 checks. Not run: honeypot.", report.headline)
+        assertEquals(ReasonTone.NEUTRAL, report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }.tone)
         assertTrue(report.reasons.any { it.text == "Top 10 wallets excluding identified pools: 41%. That's a lot in few hands." })
         assertTrue(report.reasons.any { it.text == "The biggest wallet that isn't an identified pool holds 10.6%." })
     }

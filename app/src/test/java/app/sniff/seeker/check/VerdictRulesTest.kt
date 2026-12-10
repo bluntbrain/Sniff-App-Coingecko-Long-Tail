@@ -106,7 +106,7 @@ class VerdictRulesTest {
             healthy().copy(topHolders = holders(walletPct = 5.7)),
             healthy().copy(topHolders = holders(secondPct = 31.0)),
             healthy().copy(liquidityUsd = 9_999.0, marketCapUsd = 100_000.0, fdvUsd = 100_000.0),
-            healthy().copy(marketCapUsd = 30_000_000.0, fdvUsd = 30_000_000.0),
+            healthy().copy(liquidityUsd = 200_000.0, marketCapUsd = 30_000_000.0, fdvUsd = 30_000_000.0),
             healthy().copy(lockedLiquidityPct = 0.0),
             healthy().copy(priceChange24hPct = -55.0),
             healthy().copy(coinId = null, listedOnCoinGecko = false, tickerSearch = TickerSearch(ListedCoin("good-dog", "Good Dog", 80))),
@@ -211,12 +211,50 @@ class VerdictRulesTest {
 
     @Test
     fun `pool money under 2 percent of market cap is a red flag`() {
-        val report = judge(healthy().copy(marketCapUsd = 30_000_000.0, fdvUsd = 30_000_000.0))
+        val report = judge(healthy().copy(liquidityUsd = 200_000.0, marketCapUsd = 30_000_000.0, fdvUsd = 30_000_000.0))
         assertEquals(
-            "Its pools hold about $500K, only 1.7% of its $30M market cap. Holders couldn't sell much without moving the price.",
+            "Its pools hold about $200K, only 0.7% of its $30M market cap. Holders couldn't sell much without moving the price.",
             report.of(Check.LIQUIDITY_VS_CAP).text,
         )
         assertEquals(ReasonTone.GOOD, judge(healthy().copy(marketCapUsd = 25_000_000.0)).of(Check.LIQUIDITY_VS_CAP).tone)
+    }
+
+    @Test
+    fun `a big listed token is not marked down for small pools next to its market cap`() {
+        val big = healthy().copy(liquidityUsd = 300_000_000.0, marketCapUsd = 170_000_000_000.0, fdvUsd = 170_000_000_000.0)
+        val report = judge(big)
+        assertEquals(Verdict.PASS, report.verdict)
+        assertEquals(ReasonTone.NEUTRAL, report.of(Check.LIQUIDITY_VS_CAP).tone)
+        assertEquals(
+            "Its pools hold about \$300M, 0.2% of its \$170B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.",
+            report.of(Check.LIQUIDITY_VS_CAP).text,
+        )
+        assertEquals("No red flags in 12 of 12 checks.", report.headline)
+
+        // Both parts of the signal must be known to be true. Without them the red flag fires as for any token.
+        val unlisted = big.copy(coinId = null, listedOnCoinGecko = false, tickerSearch = TickerSearch(null))
+        assertEquals(ReasonTone.BAD, judge(unlisted).of(Check.LIQUIDITY_VS_CAP).tone)
+        val listingUnknown = big.copy(coinId = null, listedOnCoinGecko = null)
+        assertFalse(VerdictRules.isBigListed(listingUnknown))
+        assertEquals(ReasonTone.BAD, judge(listingUnknown).of(Check.LIQUIDITY_VS_CAP).tone)
+        assertEquals(ReasonTone.BAD, judge(big.copy(liquidityUsd = 249_999.0)).of(Check.LIQUIDITY_VS_CAP).tone)
+
+        // With no pool money figure or no market cap there is no ratio: the check is named as not run.
+        // That is neither a red flag nor an exemption, and missing pool money alone stops a pass.
+        val noLiquidity = judge(big.copy(liquidityUsd = null))
+        assertFalse(VerdictRules.isBigListed(big.copy(liquidityUsd = null)))
+        assertEquals(ReasonTone.UNKNOWN, noLiquidity.of(Check.LIQUIDITY_VS_CAP).tone)
+        assertEquals(Verdict.CAUTION, noLiquidity.verdict)
+        val noCap = judge(big.copy(marketCapUsd = null))
+        assertEquals(ReasonTone.UNKNOWN, noCap.of(Check.LIQUIDITY_VS_CAP).tone)
+        assertTrue(noCap.headline.contains("pool money against market cap"))
+
+        // It excuses that one comparison and nothing else.
+        assertEquals(Verdict.DANGER, judge(big.copy(topHolders = holders(secondPct = 31.0))).verdict)
+        assertEquals(Verdict.DANGER, judge(big.copy(honeypot = Honeypot.YES)).verdict)
+        assertEquals(Verdict.DANGER, judge(big.copy(mintAuthority = "yes")).verdict)
+        assertEquals(Verdict.DANGER, judge(big.copy(lockedLiquidityPct = 0.0)).verdict)
+        assertEquals(Verdict.CAUTION, judge(big.copy(oldestPoolCreatedAt = now.minus(Duration.ofHours(5)))).verdict)
     }
 
     @Test

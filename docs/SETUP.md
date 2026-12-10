@@ -131,7 +131,7 @@ The release APK has not been installed or run anywhere yet. Debug builds are sig
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 188 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 191 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
