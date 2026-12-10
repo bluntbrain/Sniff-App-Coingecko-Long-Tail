@@ -718,11 +718,140 @@ test('resolve: the real dogwifhat is offered for $WIF, though its symbol on chai
   }
 });
 
-test('resolve: a post that is only a link is link_only and asks nobody', async () => {
+// The post the X tests read: its words as X's syndication endpoint gave them.
+const PUMP_MINT = '8wbxHYCKbGimALpDvNkxcvzGm1tAG4GN69Jzfejtpump';
+const X_LINK = 'https://x.com/paullegend_/status/1998765432109876543?s=20';
+const xPostSays = (text, urls = []) =>
+  new Response(JSON.stringify({ __typename: 'Tweet', text, user: { screen_name: 'paullegend_' }, entities: { urls } }), { status: 200 });
+const xCalls = () => calls.filter((c) => c.url.includes('cdn.syndication.twimg.com'));
+// Plays X, the model and CoinGecko for one test.
+function playX(post, reply, pools) {
+  router = (url) => {
+    if (url.includes('cdn.syndication.twimg.com')) return typeof post === 'function' ? post() : post;
+    if (url.includes('openrouter.ai')) return modelSays(reply);
+    return searchSays(pools || []);
+  };
+}
+
+test('resolve: an X link to a post carrying a pump.fun address resolves to that mint on solana, with no model', async () => {
   fresh();
-  for (const text of ['https://x.com/someone/status/1234567890?s=20', '  https://t.co/abc123 \n', 'https://x.com/a/status/1 https://t.co/x']) {
+  playX(xPostSays(`@Pumpfun Holy solana:${PUMP_MINT} https://t.co/AbCdEf1234`), null, [['solana', PUMP_MINT, 'HOLY', 42000]]);
+  const r = await resolve(X_LINK);
+  assert.equal(r.statusCode, 200);
+  const body = JSON.parse(r.body);
+  assert.equal(body.status, 'resolved');
+  assert.equal(body.reason, null);
+  assert.deepEqual(body.token, { network: 'solana', address: PUMP_MINT, symbol: 'HOLY', name: 'HOLY coin', liquidity_usd: 42000, confidence: 'high' });
+  assert.equal(modelCalls().length, 0);
+  // The post was asked for by its id, with a browser user agent and no key of ours.
+  assert.equal(xCalls().length, 1);
+  assert.equal(xCalls()[0].url, 'https://cdn.syndication.twimg.com/tweet-result?id=1998765432109876543&token=a');
+  assert.ok(/Mozilla/.test(xCalls()[0].options.headers['user-agent']));
+  assert.ok(!JSON.stringify(xCalls()[0].options.headers).includes('test-'));
+
+  // The same post again, by its twitter.com link: read from memory, X is not asked twice.
+  assert.equal(JSON.parse((await resolve('https://twitter.com/i/web/status/1998765432109876543')).body).token.address, PUMP_MINT);
+  assert.equal(xCalls().length, 1);
+
+  // A mint CoinGecko has no pool for yet is still the answer: the check itself says what is known.
+  fresh();
+  playX(xPostSays(`Holy solana:${PUMP_MINT}`), null, []);
+  const fresh1 = JSON.parse((await resolve(X_LINK)).body);
+  assert.equal(fresh1.status, 'resolved');
+  assert.deepEqual(fresh1.token, { network: 'solana', address: PUMP_MINT, symbol: null, name: null, liquidity_usd: 0, confidence: 'high' });
+  assert.equal(modelCalls().length, 0);
+
+  // An address that sits only inside a link the post carries is found too.
+  fresh();
+  playX(xPostSays('look at this https://t.co/AbCdEf1234', [{ url: 'https://t.co/AbCdEf1234', expanded_url: `https://pump.fun/coin/${PUMP_MINT}` }]), null, [['solana', PUMP_MINT, 'HOLY', 42000]]);
+  assert.equal(JSON.parse((await resolve(X_LINK)).body).token.address, PUMP_MINT);
+});
+
+test('resolve: a t.co link is followed one step, and only to an X post', async () => {
+  fresh();
+  router = (url) => {
+    if (url.startsWith('https://t.co/')) return new Response('', { status: 301, headers: { location: 'https://x.com/paullegend_/status/1998765432109876543' } });
+    if (url.includes('cdn.syndication.twimg.com')) return xPostSays(`Holy solana:${PUMP_MINT}`);
+    return searchSays([['solana', PUMP_MINT, 'HOLY', 42000]]);
+  };
+  const r = await resolve('https://t.co/AbCdEf1234');
+  assert.equal(JSON.parse(r.body).token.address, PUMP_MINT);
+  assert.equal(calls.find((c) => c.url.startsWith('https://t.co/')).options.redirect, 'manual');
+
+  // A short link that leads somewhere else is not followed any further and nothing there is read.
+  fresh();
+  router = (url) => (url.startsWith('https://t.co/') ? new Response('', { status: 301, headers: { location: 'https://evil.example/steal' } }) : searchSays([]));
+  const other = await resolve('https://t.co/ZzZz999999');
+  assert.equal(JSON.parse(other.body).reason, 'link_only');
+  assert.equal(other.headers['x-sniff-source'], 'post_unavailable');
+  assert.equal(calls.length, 1);
+});
+
+test('resolve: an X link to a post that names a token with no address goes through the model', async () => {
+  fresh();
+  playX(xPostSays('$WIF is going to melt faces this week https://t.co/AbCdEf1234'), { post_about_a_token: true, tokens: [candidate({ symbol: 'WIF', name: 'dogwifhat', chain: 'solana' })] }, [['solana', WIF, 'WIF', 9000000]]);
+  const r = await resolve(X_LINK);
+  const body = JSON.parse(r.body);
+  assert.equal(body.status, 'resolved');
+  assert.equal(body.token.address, WIF);
+  assert.equal(body.token.network, 'solana');
+  assert.equal(modelCalls().length, 1);
+  // The model was given the post's words, not the bare link.
+  assert.ok(modelCalls()[0].options.body.includes('melt faces'));
+
+  // A post that was read and names no token is no_token, which is true this time.
+  fresh();
+  playX(xPostSays('good morning everyone, coffee first'), { post_about_a_token: false, tokens: [] });
+  assert.deepEqual(JSON.parse((await resolve(X_LINK)).body), { status: 'none', token: null, candidates: [], reason: 'no_token' });
+
+  // A post that is itself only a link or a picture is no_token too, and the model is not asked.
+  fresh();
+  playX(xPostSays('https://t.co/AbCdEf1234'), { post_about_a_token: false, tokens: [] });
+  assert.equal(JSON.parse((await resolve(X_LINK)).body).reason, 'no_token');
+  assert.equal(modelCalls().length, 0);
+});
+
+test('resolve: an X link whose post cannot be fetched is link_only, marked unavailable, never "no token"', async () => {
+  const unavailable = { status: 'none', token: null, candidates: [], reason: 'link_only' };
+  const failures = [
+    () => new Response('{"error":"secret upstream detail"}', { status: 429 }),
+    () => new Response('', { status: 404 }),
+    () => new Response('<html>not json</html>', { status: 200 }),
+    () => new Response(JSON.stringify({ __typename: 'TweetTombstone' }), { status: 200 }),
+    () => {
+      throw new Error('network down with secret detail');
+    },
+  ];
+  for (const fail of failures) {
+    fresh();
+    playX(fail, { post_about_a_token: false, tokens: [] });
+    const r = await resolve(X_LINK);
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(JSON.parse(r.body), unavailable);
+    assert.equal(r.headers['x-sniff-source'], 'post_unavailable');
+    assert.ok(!r.body.includes('secret'));
+    assert.equal(modelCalls().length, 0);
+    assert.equal(searchCalls().length, 0);
+  }
+
+  // A failed fetch is remembered only briefly, and never breaks shared text on the same route.
+  playX(xPostSays('unused'), { post_about_a_token: true, tokens: [candidate({ symbol: 'WIF' })] }, [['solana', WIF, 'WIF', 9000000]]);
+  assert.equal(JSON.parse((await resolve('is $WIF any good')).body).token.address, WIF);
+});
+
+test('resolve: a link that is not an X post is link_only and nothing is fetched', async () => {
+  fresh();
+  playX(xPostSays(`Holy solana:${PUMP_MINT}`), { post_about_a_token: false, tokens: [] });
+  for (const text of [
+    'https://example.com/some/page',
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://x.com/paullegend_', // a profile, not a post
+    'https://x.com.evil.example/a/status/1998765432109876543',
+    'https://evil.example/x.com/a/status/1998765432109876543',
+  ]) {
     const r = await resolve(text);
-    assert.deepEqual(JSON.parse(r.body), { status: 'none', token: null, candidates: [], reason: 'link_only' });
+    assert.deepEqual(JSON.parse(r.body), { status: 'none', token: null, candidates: [], reason: 'link_only' }, text);
+    assert.ok(!r.headers['x-sniff-source']);
   }
   assert.equal(calls.length, 0);
 });

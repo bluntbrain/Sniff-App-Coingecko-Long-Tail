@@ -31,6 +31,17 @@ const MAX_RESOLVE_CACHE = 100;
 // A Netlify function has about 10 seconds in all, so the model and CoinGecko share that.
 const RESOLVE_MODEL_TIMEOUT_MS = 5000;
 const RESOLVE_CG_TIMEOUT_MS = 3000;
+// Reading the post behind a shared X link. The endpoint is unofficial, so every failure is soft.
+const X_POST_URL = 'https://cdn.syndication.twimg.com/tweet-result';
+const X_POST_TIMEOUT_MS = 2500;
+const X_SHORT_LINK_TIMEOUT_MS = 2000;
+const TTL_X_POST = 600; // seconds a fetched post is kept
+const TTL_X_POST_FAILED = 60; // seconds before a post that could not be read is asked for again
+const MAX_X_POST_CACHE = 100;
+const MAX_X_POST_BYTES = 200 * 1024;
+const MAX_X_POST_LINKS = 5;
+const X_BROWSER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const MAX_PATH_CHARS = 200;
 const MAX_QUERY_CHARS = 600; // all forwarded query values together
 const MAX_SEARCH_CHARS = 128; // long enough for the longest token address the app sends
@@ -113,6 +124,7 @@ const explainHits = new Map(); // ip -> { count, reset }, plus one shared entry
 const explainCache = new Map(); // key -> { expires, body }
 const resolveHits = new Map(); // ip -> { count, reset }, plus one shared entry
 const resolveCache = new Map(); // key -> { expires, body }
+const xPostCache = new Map(); // post id or short link -> { expires, text }, text null when it could not be read
 
 function baseHeaders() {
   return {
@@ -643,6 +655,140 @@ function isLinkOnly(text) {
   return (rest.match(/[\p{L}\p{N}]/gu) || []).length < 3;
 }
 
+const X_HOSTS = ['x.com', 'twitter.com', 'www.x.com', 'www.twitter.com', 'mobile.x.com', 'mobile.twitter.com', 'm.twitter.com'];
+const X_STATUS_PATH = /^\/(?:[A-Za-z0-9_]{1,20}|i\/web)\/status(?:es)?\/(\d{5,25})(?:\/|$)/;
+const X_SHORT_PATH = /^\/([A-Za-z0-9]{4,20})$/;
+
+// Reads one link. Returns { id } for an X post, { short } for a t.co link, or null for anything else.
+function xLink(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch (e) {
+    return null;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.toLowerCase();
+  if (X_HOSTS.includes(host)) {
+    const m = X_STATUS_PATH.exec(u.pathname);
+    return m ? { id: m[1] } : null;
+  }
+  if (host === 't.co') {
+    const m = X_SHORT_PATH.exec(u.pathname);
+    return m ? { short: m[1] } : null;
+  }
+  return null;
+}
+
+// The first X post link in the text, or null when no link in it is an X post.
+function xPostRef(text) {
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    const ref = xLink(match[0].replace(/[).,!?]+$/, ''));
+    if (ref) return ref;
+  }
+  return null;
+}
+
+// Follows a t.co link one step, and only to an X post. Returns the post id or null.
+async function xShortLinkId(code) {
+  try {
+    const res = await fetchWithTimeout(
+      `https://t.co/${code}`,
+      // t.co answers a plain client with a redirect, and a browser with a page of script.
+      { method: 'GET', redirect: 'manual', headers: { 'user-agent': 'curl/8.5.0', accept: '*/*' } },
+      X_SHORT_LINK_TIMEOUT_MS,
+    );
+    const next = res.headers && res.headers.get('location');
+    const ref = next ? xLink(next) : null;
+    return ref && ref.id ? ref.id : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Reads the words of a public X post. Returns the text, or null when it could not be read.
+// The links the post carries are added in full, because a token address is often inside one.
+async function fetchXPostText(id) {
+  let raw;
+  try {
+    const res = await fetchWithTimeout(
+      `${X_POST_URL}?id=${id}&token=a`,
+      { method: 'GET', headers: { accept: 'application/json', 'user-agent': X_BROWSER_AGENT } },
+      X_POST_TIMEOUT_MS,
+    );
+    if (!res.ok) return null;
+    raw = await res.text();
+  } catch (e) {
+    return null;
+  }
+  if (typeof raw !== 'string' || raw.length > MAX_X_POST_BYTES) return null;
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  if (!data || typeof data !== 'object' || typeof data.text !== 'string') return null;
+  const parts = [data.text];
+  const urls = data.entities && Array.isArray(data.entities.urls) ? data.entities.urls : [];
+  for (const u of urls.slice(0, MAX_X_POST_LINKS)) {
+    if (u && typeof u.expanded_url === 'string' && /^https?:\/\//i.test(u.expanded_url)) parts.push(u.expanded_url.slice(0, 300));
+  }
+  const text = parts
+    .join('\n')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, MAX_RESOLVE_CHARS);
+  return text || null;
+}
+
+// The text of the post behind an X link, from memory when it was read lately. Null when it could not be read.
+async function xPostText(ref, now) {
+  const cacheKey = ref.id ? `id:${ref.id}` : `short:${ref.short}`;
+  const hit = xPostCache.get(cacheKey);
+  if (hit && hit.expires > now) return hit.text;
+  const id = ref.id || (await xShortLinkId(ref.short));
+  const text = id ? await fetchXPostText(id) : null;
+  if (xPostCache.size >= MAX_X_POST_CACHE) {
+    for (const [k, v] of xPostCache) if (v.expires <= now) xPostCache.delete(k);
+    if (xPostCache.size >= MAX_X_POST_CACHE) xPostCache.delete(xPostCache.keys().next().value);
+  }
+  xPostCache.set(cacheKey, { expires: now + (text ? TTL_X_POST : TTL_X_POST_FAILED) * 1000, text });
+  return text;
+}
+
+// Token addresses written out in the text, in the order they appear, each once.
+function addressesIn(text) {
+  const out = [];
+  for (const match of text.matchAll(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])|(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g)) {
+    const address = match[0];
+    if (!EVM_ADDRESS.test(address) && !isSolanaAddress(address)) continue;
+    if (!out.includes(address)) out.push(address);
+    if (out.length >= RESOLVE_MAX_CANDIDATES) break;
+  }
+  return out;
+}
+
+// Answers for a fetched post that carries token addresses. No model is asked: the address is the answer.
+// Returns null when none of the addresses can be used, so the words of the post are read next.
+async function answerFromAddresses(addresses, key) {
+  const lists = await Promise.all(addresses.map((address) => confirmCandidate({ address }, key)));
+  const candidates = [];
+  addresses.forEach((address, i) => {
+    const found = lists[i][0];
+    if (found) {
+      candidates.push({ ...found, confidence: 'high' });
+    } else if (!EVM_ADDRESS.test(address)) {
+      // A Solana address CoinGecko has no pool for yet is still what the post points at. The check itself will say so.
+      candidates.push({ network: DEFAULT_NETWORK, address, symbol: null, name: null, liquidity_usd: 0, confidence: 'high' });
+    }
+  });
+  if (!candidates.length) return null;
+  return candidates.length === 1
+    ? resolveAnswer('resolved', candidates[0], candidates, null)
+    : resolveAnswer('choose', null, candidates, null);
+}
+
 function containsIgnoringCase(text, part) {
   return text.toLowerCase().includes(part.toLowerCase());
 }
@@ -772,12 +918,30 @@ async function handleResolve(event) {
 
   const input = parseResolveBody(event);
   if (input.error) return json(400, { error: input.error });
-  const text = input.text;
-
-  // Nothing to read, so the model is not asked.
-  if (isLinkOnly(text)) return json(200, resolveAnswer('none', null, [], 'link_only'));
-
+  let text = input.text;
   const now = Date.now();
+
+  if (isLinkOnly(text)) {
+    // A link to something that is not an X post: nothing to read, so nothing is fetched and the model is not asked.
+    const ref = xPostRef(text);
+    if (!ref) return json(200, resolveAnswer('none', null, [], 'link_only'));
+    // An X post: read its words. A post that could not be read stays link_only, which the app words as
+    // "Sniff can't open the post behind a link". It is never no_token: nobody read the post to know that.
+    // The header tells the two link_only cases apart without changing the answer's shape.
+    const post = await xPostText(ref, now);
+    if (!post) return json(200, resolveAnswer('none', null, [], 'link_only'), { 'x-sniff-source': 'post_unavailable' });
+    // An address in the post needs no model at all.
+    const addresses = addressesIn(post);
+    if (addresses.length) {
+      const body = await answerFromAddresses(addresses, cgKey);
+      if (body) return json(200, body, { 'x-sniff-source': 'post_address' });
+    }
+    // The post was read and is itself only links or pictures.
+    if (isLinkOnly(post)) return json(200, resolveAnswer('none', null, [], 'no_token'));
+    // From here on the post's own words go through the same steps as shared text.
+    text = post;
+  }
+
   const cacheKey = crypto.createHash('sha256').update(text.replace(/\s+/g, ' ').toLowerCase()).digest('hex');
   const hit = resolveCache.get(cacheKey);
   if (hit && hit.expires > now) return json(200, hit.body, { 'x-sniff-cache': 'hit' });
@@ -920,6 +1084,8 @@ exports.handler = async function handler(event) {
 exports._parseNetworks = parseNetworks;
 exports._slimIncluded = slimIncluded;
 exports._isSolanaAddress = isSolanaAddress;
+exports._xPostRef = xPostRef;
+exports._addressesIn = addressesIn;
 exports._reset = function reset() {
   cache.clear();
   hits.clear();
@@ -927,6 +1093,7 @@ exports._reset = function reset() {
   explainCache.clear();
   resolveHits.clear();
   resolveCache.clear();
+  xPostCache.clear();
   networks = null;
   networksFailedAt = 0;
 };

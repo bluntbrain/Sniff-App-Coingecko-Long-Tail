@@ -88,7 +88,9 @@ Returns:
 ```
 
 - `status` is `resolved`, `choose` or `none`. `resolved` means exactly one token was found and the model was sure. `choose` means the person has to pick from `candidates` (at most 3).
-- `reason` is set only with `none`: `no_token`, `link_only` (the text is just a link, and the proxy does not open links) or `model_unavailable`.
+- `reason` is set only with `none`: `no_token`, `link_only` or `model_unavailable`.
+- A share that is only a link: if it is a link to an X post (`x.com`, `twitter.com`, or a `t.co` link that leads to one), the proxy reads the post's text from X's public syndication endpoint (`cdn.syndication.twimg.com/tweet-result`, no key, 2.5 second limit, kept 10 minutes) and works on that. An address in the post is looked up directly and the model is not asked. A post with no address goes to the model like any shared text.
+- That endpoint is unofficial and can rate limit or go away. When the post cannot be read the answer is `none` with `link_only` and the header `x-sniff-source: post_unavailable`. It is never `no_token`, because nobody read the post. Any other link is `link_only` and nothing is fetched.
 - One model call per request, with a strict JSON schema. A link-only text and a cached answer make no model call.
 - The model's answer is checked before anything is returned. An address must be in the text letter for letter and be the shape of a Solana or 0x address. A symbol or name must be in the text too. Every token must then be found on CoinGecko (`/onchain/search/pools`), and a symbol must match the pool's base token exactly. Tokens are ordered by the money in the pools the search showed.
 - A cashtag in the text, such as `$BONK`, is always looked up, even when the model leaves it out. One the model did not report is marked `medium`, so it is offered as a choice and never checked unasked.
