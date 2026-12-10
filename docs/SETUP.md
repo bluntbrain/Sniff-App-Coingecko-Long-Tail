@@ -93,6 +93,22 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 - There is no Digital Asset Links file on sniff.bluntbrain.com, so wallets show the identity as unverified.
 - The launcher icon has no monochrome (themed) layer yet.
 
+## How to record the demo video
+
+The demo video is recorded by the same emulator workflow, so it can be made again at any time.
+
+1. On GitHub, open Actions, pick "E2E emulator", press Run workflow, and set mode to `demo`.
+2. When the run finishes, download the `sniff-e2e` artifact. The video is `sniff-demo.mp4`.
+3. `video-report.txt` in the same artifact, and the run's summary page, give the video's length, size and a check that it is not black.
+
+What it records, in order: Sniff opening on the entry screen, one tap on "Try an example (BONK)" and the real verdict with its reasons, a scroll to "Data by CoinGecko API", Explore with the chain filter switched to Ethereum, then connect and sign in with Solana Mobile's mock wallet. Token checks go through the live proxy. The script is [`e2e/demo.py`](../e2e/demo.py), with a pause on each screen; change the `pause(...)` numbers to slow it down or speed it up. The recording stops by itself at 175 seconds.
+
+Setup that is not worth watching (setting a screen lock, unlocking the mock wallet, dismissing the first-run slides) happens before the recording starts.
+
+Animations are off by default, so the mascot is a still picture in the video. Tick "animations" when starting the run to leave them on and show the looping mascot videos; taps are less predictable that way and the run may need a retry.
+
+The video is never committed to the repo.
+
 ## Signed release build
 
 The release build is shrunk and must be signed with the release key. The key and its password are never in the repo. Tell Gradle where they are in `local.properties` (gitignored):

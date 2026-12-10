@@ -5,8 +5,20 @@ name: E2E emulator
 # No secrets: the mock wallet makes a throwaway key on the emulator, and Sniff
 # talks to the public proxy.
 
+# mode "demo" records the demo video instead: one mp4, sniff-demo.mp4, in the artifact.
+
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "test: the full check flow. demo: record the demo video."
+        type: choice
+        options: [test, demo]
+        default: test
+      animations:
+        description: "Demo only: leave animations on, so the mascot videos play. Taps are less predictable."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,18 +72,25 @@ jobs:
           touch local.properties
           JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew assembleDebug --no-daemon
 
+      # Used only to measure the demo video and check it is not black.
+      - name: Install ffmpeg
+        if: inputs.mode == 'demo'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Run the flow on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SNIFF_APK: app/build/outputs/apk/debug/app-debug.apk
           WALLET_APK: ${{ runner.temp }}/mock-wallet/app/build/outputs/apk/debug/app-debug.apk
           E2E_OUT: e2e-out
+          E2E_MODE: ${{ inputs.mode || 'test' }}
+          E2E_ANIMATIONS: ${{ inputs.animations && 'true' || 'false' }}
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          disable-animations: true
+          disable-animations: ${{ !(inputs.mode == 'demo' && inputs.animations) }}
           disk-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash e2e/run.sh
