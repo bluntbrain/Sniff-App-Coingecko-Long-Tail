@@ -13,8 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +34,7 @@ import app.sniff.seeker.ui.ExploreScreen
 import app.sniff.seeker.ui.OnboardingScreen
 import app.sniff.seeker.ui.ResultScreen
 import app.sniff.seeker.ui.ScanScreen
+import app.sniff.seeker.ui.screenInsets
 import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 
@@ -92,10 +92,11 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Biscuit.colors.bg,
-                ) { innerPadding ->
-                    val screen = Modifier
-                        .padding(innerPadding)
-                        .imePadding()
+                    // Each screen pads itself for the system bars and cutout (see screenInsets),
+                    // so the scaffold must not add or swallow any of that.
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                ) { _ ->
+                    val screen = Modifier.screenInsets()
                     when {
                         showOnboarding -> OnboardingScreen(
                             onDone = {

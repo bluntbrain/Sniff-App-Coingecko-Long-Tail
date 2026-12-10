@@ -3,7 +3,10 @@ package app.sniff.seeker.screens
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import app.sniff.seeker.ui.screenInsets
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -34,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 class HomeFitTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val controls = listOf(
         HomeTags.WALLET, HomeTags.FIELD, HomeTags.PASTE, HomeTags.SCAN, HomeTags.CHECK,
@@ -95,4 +98,29 @@ class HomeFitTest {
     /** Large font setting on the small phone: still no scroll and nothing cut off. */
     @Test @Config(qualifiers = "w360dp-h568dp-xhdpi", fontScale = 1.3f)
     fun fitsSmallPhoneWithLargeText() = measure(CheckUiState(), dark = false, minMascot = 0)
+
+    /**
+     * A phone with a 28dp status bar and a 44dp camera cutout: the header must start below
+     * both, and everything must still fit. The sizes are given to the real screen as window
+     * insets, the way Android does.
+     */
+    @Test @Config(qualifiers = "w360dp-h640dp-xxhdpi")
+    fun headerSitsBelowTheStatusBarAndCutout() {
+        compose.setContent {
+            SniffTheme(darkTheme = false) {
+                HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {}, {}, {}, {}, Modifier.screenInsets())
+            }
+        }
+        compose.activityRule.scenario.onActivity { activity ->
+            val density = activity.resources.displayMetrics.density
+            FakeBars.apply(activity.window.decorView, statusDp = 28, cutoutDp = 44, navigationDp = 24, density = density)
+        }
+        compose.waitForIdle()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val wallet = compose.onNodeWithTag(HomeTags.WALLET, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val credit = compose.onNodeWithTag(HomeTags.ATTRIBUTION, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        println("INSETS header top ${wallet.top}, last control ends ${credit.bottom} of ${screen.bottom}")
+        assertTrue("header starts at ${wallet.top}, under the 44dp cutout", wallet.top >= 44.dp)
+        assertTrue("last control ends at ${credit.bottom}, under the navigation bar", credit.bottom <= screen.bottom - 24.dp)
+    }
 }
