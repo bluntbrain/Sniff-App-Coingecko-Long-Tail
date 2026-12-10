@@ -24,7 +24,7 @@ It is being built for the CoinGecko Long Tail hackathon.
 | --- | --- |
 | App | `app.sniff.seeker`, version 1.0 (versionCode 1) |
 | Size | 4,656,630 bytes |
-| APK SHA-256 | `cba17392fcdc319eea70748423197d8e599b3214f68a32bb6c0fd2179fd50403` |
+| APK SHA-256 | `a5171910465234fd8c587fd0eeaca125b300cb90164d2ff3269da73350bb635b` |
 | Signing certificate SHA-256 | `60ebfb9a9ba6f710a042dec597c0ac6b4bb910f5107c31d3c3c5e2b46724bb54` |
 
 To check the file you downloaded:
