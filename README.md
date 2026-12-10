@@ -16,10 +16,31 @@ It is being built for the CoinGecko Long Tail hackathon.
 
 ## Install
 
-<!-- RELEASE APK LINK GOES HERE. Replace this whole line with the link to the signed release APK once it is hosted. -->
-**Release APK:** _link to be added._ It will be the signed release build of `app.sniff.seeker`, version 1.0 (versionCode 1).
+**Download the release APK:** [sniff-release-1.0.apk](https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/releases/download/v1.0.0/sniff-release-1.0.apk) from the [Sniff 1.0 release](https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/releases/tag/v1.0.0).
 
-Until then, build it yourself: see "Run the app" below and [docs/SETUP.md](docs/SETUP.md).
+**Mirror:** [sniff-api.netlify.app/sniff-release-1.0.apk](https://sniff-api.netlify.app/sniff-release-1.0.apk), the same file.
+
+| | |
+| --- | --- |
+| App | `app.sniff.seeker`, version 1.0 (versionCode 1) |
+| Size | 4,656,630 bytes |
+| APK SHA-256 | `cba17392fcdc319eea70748423197d8e599b3214f68a32bb6c0fd2179fd50403` |
+| Signing certificate SHA-256 | `60ebfb9a9ba6f710a042dec597c0ac6b4bb910f5107c31d3c3c5e2b46724bb54` |
+
+To check the file you downloaded:
+
+```bash
+sha256sum sniff-release-1.0.apk
+```
+
+If you have a debug build of Sniff installed, uninstall it first. The release is signed with a new key, so Android will not install it over a debug build.
+
+This is the shrunk release build. Its signature verifies, but it has not yet been installed and run on a device; the emulator run tests the debug build.
+
+## Demo video
+
+<!-- DEMO VIDEO LINK GOES HERE. Replace the next line with the link once the demo run has published it. -->
+**Demo video:** _link to be added._
 
 ## Screenshots
 
