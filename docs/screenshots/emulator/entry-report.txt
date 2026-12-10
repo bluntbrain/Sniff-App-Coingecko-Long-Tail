@@ -1,0 +1,9 @@
+commit: 3aec8473f6ec9b79f9abb7fed2c11562f7279bfa
+screen size (px): 1080x2400
+density (dpi): 420
+screen size (dp): 411x914
+display cutout: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCa
+status bar height (px): 128
+status bar height (dp): 48.8
+light: header top (px): Sniff 188, Connect wallet 160
+dark: header top (px): Sniff 188, Connect wallet 160
