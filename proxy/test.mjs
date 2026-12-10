@@ -9,7 +9,7 @@ process.env.COINGECKO_API_KEY = 'test-coingecko-value';
 delete process.env.OPENROUTER_API_KEY;
 delete process.env.APP_SHARED_SECRET;
 
-const { handler, _reset, _parseNetworks, _slimIncluded } = require('./netlify/functions/api.js');
+const { handler, _reset, _parseNetworks, _slimIncluded, _xPostRef } = require('./netlify/functions/api.js');
 
 const ADDR = 'So11111111111111111111111111111111111111112';
 const POOL = '58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2';
@@ -748,6 +748,9 @@ test('resolve: an X link to a post carrying a pump.fun address resolves to that 
   assert.equal(xCalls()[0].url, 'https://cdn.syndication.twimg.com/tweet-result?id=1998765432109876543&token=a');
   assert.ok(/Mozilla/.test(xCalls()[0].options.headers['user-agent']));
   assert.ok(!JSON.stringify(xCalls()[0].options.headers).includes('test-'));
+
+  // Early posts have short ids. They are X posts too.
+  assert.deepEqual(_xPostRef('https://x.com/jack/status/20'), { id: '20' });
 
   // The same post again, by its twitter.com link: read from memory, X is not asked twice.
   assert.equal(JSON.parse((await resolve('https://twitter.com/i/web/status/1998765432109876543')).body).token.address, PUMP_MINT);

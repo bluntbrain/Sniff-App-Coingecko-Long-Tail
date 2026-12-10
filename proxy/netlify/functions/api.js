@@ -656,7 +656,7 @@ function isLinkOnly(text) {
 }
 
 const X_HOSTS = ['x.com', 'twitter.com', 'www.x.com', 'www.twitter.com', 'mobile.x.com', 'mobile.twitter.com', 'm.twitter.com'];
-const X_STATUS_PATH = /^\/(?:[A-Za-z0-9_]{1,20}|i\/web)\/status(?:es)?\/(\d{5,25})(?:\/|$)/;
+const X_STATUS_PATH = /^\/(?:[A-Za-z0-9_]{1,20}|i\/web)\/status(?:es)?\/(\d{1,25})(?:\/|$)/;
 const X_SHORT_PATH = /^\/([A-Za-z0-9]{4,20})$/;
 
 // Reads one link. Returns { id } for an X post, { short } for a t.co link, or null for anything else.
