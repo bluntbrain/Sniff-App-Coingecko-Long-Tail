@@ -1,7 +1,30 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
 }
+
+// Release signing. Nothing secret lives in the repo: the values come from local.properties
+// (gitignored) or from environment variables. See docs/SETUP.md, "Signed release build".
+//   sniff.release.storeFile          or SNIFF_RELEASE_STORE_FILE          path to the keystore
+//   sniff.release.keyAlias           or SNIFF_RELEASE_KEY_ALIAS           defaults to "sniff"
+//   sniff.release.storePassword      or SNIFF_RELEASE_STORE_PASSWORD      the password itself, or
+//   sniff.release.storePasswordFile  or SNIFF_RELEASE_STORE_PASSWORD_FILE a file holding only the password
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun releaseSetting(key: String, env: String): String? =
+    (localProperties.getProperty(key) ?: System.getenv(env))?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile = releaseSetting("sniff.release.storeFile", "SNIFF_RELEASE_STORE_FILE")?.let { file(it) }
+val releaseKeyAlias = releaseSetting("sniff.release.keyAlias", "SNIFF_RELEASE_KEY_ALIAS") ?: "sniff"
+val releaseStorePassword = releaseSetting("sniff.release.storePassword", "SNIFF_RELEASE_STORE_PASSWORD")
+    ?: releaseSetting("sniff.release.storePasswordFile", "SNIFF_RELEASE_STORE_PASSWORD_FILE")
+        ?.let { file(it) }?.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+val releaseSigningReady = releaseStoreFile?.isFile == true && releaseStorePassword != null
 
 android {
     namespace = "app.sniff.seeker"
@@ -17,8 +40,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                // A PKCS12 keystore uses one password for the store and the key.
+                keyPassword = releaseStorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseSigningReady) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -44,6 +80,22 @@ android {
                 it.systemProperty("roborazzi.test.record", project.hasProperty("screenshots").toString())
             }
         }
+    }
+}
+
+// A release APK must be signed with the release key. Without the keystore the build stops
+// here with a clear message, so an unsigned APK is never produced by accident.
+gradle.taskGraph.whenReady {
+    val packagesRelease = allTasks.any { task ->
+        task.project == project && task.name.endsWith("Release") &&
+            (task.name.startsWith("package") || task.name.startsWith("bundle") || task.name.startsWith("assemble"))
+    }
+    if (packagesRelease && !releaseSigningReady) {
+        throw GradleException(
+            "Release signing is not set up, so no release APK was built. Set sniff.release.storeFile and " +
+                "sniff.release.storePasswordFile (or sniff.release.storePassword) in local.properties, or the " +
+                "SNIFF_RELEASE_* environment variables. The keystore file must exist. See docs/SETUP.md.",
+        )
     }
 }
 

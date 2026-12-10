@@ -92,7 +92,26 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 - There is no Digital Asset Links file on sniff.bluntbrain.com, so wallets show the identity as unverified.
 - The launcher icon has no monochrome (themed) layer yet.
-- There is no release signing config. Debug builds are signed with the default debug key.
+
+## Signed release build
+
+The release build is shrunk and must be signed with the release key. The key and its password are never in the repo. Tell Gradle where they are in `local.properties` (gitignored):
+
+```
+sniff.release.storeFile=/path/to/sniff-release.jks
+sniff.release.keyAlias=sniff
+sniff.release.storePasswordFile=/path/to/password.txt
+```
+
+or with the environment variables `SNIFF_RELEASE_STORE_FILE`, `SNIFF_RELEASE_KEY_ALIAS` and `SNIFF_RELEASE_STORE_PASSWORD` (or `SNIFF_RELEASE_STORE_PASSWORD_FILE`).
+
+```bash
+./gradlew assembleRelease
+```
+
+The APK lands in `app/build/outputs/apk/release/app-release.apk`. Without the keystore the build stops with a message; it never makes an unsigned APK. Check the signature with `apksigner verify --print-certs`.
+
+The release APK has not been installed or run anywhere yet. Debug builds are signed with the default debug key.
 
 ## Build status
 
