@@ -39,8 +39,17 @@ This is the shrunk release build. Its signature verifies, but it has not yet bee
 
 ## Demo video
 
-<!-- DEMO VIDEO LINK GOES HERE. Replace the next line with the link once the demo run has published it. -->
-**Demo video:** _link to be added._
+**Watch the demo:** [sniff-api.netlify.app/sniff-demo.mp4](https://sniff-api.netlify.app/sniff-demo.mp4) (2 minutes 36 seconds, no sound).
+
+It is a screen recording of the real app on an Android emulator with Solana Mobile's mock wallet: the entry screen, a token check with its verdict and reasons, Explore with the chain filter, then wallet connect and the sign-in approval, ending on "You're signed in". Token checks go through the live proxy. Nothing is staged.
+
+| | |
+| --- | --- |
+| Length | 155.7 seconds, 1080x2400, 30 frames a second |
+| Size | 9,986,590 bytes |
+| SHA-256 | `d2f7798560cdf328707f97243f5a1770812ead8c2cb9c83010703723f065f419` |
+
+How it was recorded, and how to record it again: [docs/SETUP.md](docs/SETUP.md), "How to record the demo video".
 
 ## Screenshots
 
