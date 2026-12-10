@@ -1,0 +1,84 @@
+name: Entry screenshot
+
+# Manual only. Boots an Android emulator, installs Sniff, and takes a real screencap of
+# the entry screen in the light and the dark theme, with the phone's own status bar.
+# It checks that the header starts below the status bar. No secrets, no wallet.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_png:
+        description: "Also commit the two PNGs and the report to docs/screenshots/emulator on master."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: entry-screenshot
+  cancel-in-progress: true
+
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk /usr/share/swift
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build Sniff debug APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      # Same emulator as the E2E workflow: API 34, Pixel 6 profile.
+      - name: Take the screenshots on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_OUT: entry-out
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: mkdir -p entry-out && adb install -r app/build/outputs/apk/debug/app-debug.apk && PYTHONPATH=e2e python3 e2e/entry_shot.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sniff-entry-screenshot
+          path: entry-out/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Commit the screenshots
+        if: success() && inputs.commit_png
+        run: |
+          mkdir -p docs/screenshots/emulator
+          cp entry-out/entry-emulator-light.png entry-out/entry-emulator-dark.png entry-out/entry-report.txt docs/screenshots/emulator/
+          git config user.name "bluntbrain"
+          git config user.email "34113569+bluntbrain@users.noreply.github.com"
+          git add docs/screenshots/emulator
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Add emulator screenshots of the entry screen"
+          git pull -q --rebase origin master
+          git push -q origin HEAD:master
