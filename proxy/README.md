@@ -88,6 +88,8 @@ Returns:
 - `reason` is set only with `none`: `no_token`, `link_only` (the text is just a link, and the proxy does not open links) or `model_unavailable`.
 - One model call per request, with a strict JSON schema. A link-only text and a cached answer make no model call.
 - The model's answer is checked before anything is returned. An address must be in the text letter for letter and be the shape of a Solana or 0x address. A symbol or name must be in the text too. Every token must then be found on CoinGecko (`/onchain/search/pools`), and a symbol must match the pool's base token exactly. Tokens are ordered by the money in the pools the search showed.
+- A cashtag in the text, such as `$BONK`, is always looked up, even when the model leaves it out. One the model did not report is marked `medium`, so it is offered as a choice and never checked unasked.
+- A leading `$` is ignored when symbols are compared, because some tokens carry it in their on-chain symbol (dogwifhat's is `$WIF`).
 - The model never sees or changes a verdict. It only helps find which token to check.
 - The same text is answered from memory for 10 minutes.
 

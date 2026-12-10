@@ -650,6 +650,74 @@ test('resolve: a symbol is matched exactly and ranked by the money in its pools'
   assert.deepEqual(two.candidates.map((c) => c.address), [B, BONK]);
 });
 
+// The four posts that came back wrong on the deploy preview, with the fake model and the fake
+// search answering the way the real ones did then.
+const REAL_WIF_ROWS = [
+  ['solana', WIF, '$WIF', 3390223.2337], // dogwifhat. Its symbol on chain has the $ in it.
+  ['solana', '6JrR1iqPdinYTNvNPWTR2P7' + 'x'.repeat(21), 'wifout', 19084.936],
+  ['robinhood', '0x5173b8ea6923c2d402' + '0'.repeat(22), 'WIF', 52213.1309], // World is Flat
+  ['robinhood', '0xe49a1c3033ecc6b804' + '0'.repeat(22), 'WIF', 21312.7401], // RobinWifHat
+  ['solana', '21AErpiB8uSb94oQKRcwuHq' + 'y'.repeat(21), 'Wif', 19325.3435], // Dog wif hat
+  ['solana', WIF, '$WIF', 86040.745],
+  ['solana', '4y3oUrsJfSp431R3wJrWiaL' + 'z'.repeat(21), 'WIFE', 29490.0442],
+];
+const REAL_BONK_ROWS = [
+  ['solana', BONK, 'Bonk', 190129.7126],
+  ['solana', BONK, 'Bonk', 185253.869],
+  ['bsc', '0x84dd2953de23408f8711c1a3' + '0'.repeat(16), 'BONK', 31079.3755], // BonkPopcat
+  ['solana', '5Htub56zFC6gyp4UKKjEb21' + 'x'.repeat(21), 'SAVIOUR', 164677.2935],
+];
+
+test('resolve: a cashtag in a sentence is found even when the model reports nothing', async () => {
+  fresh();
+  // The real model answered these with an empty list.
+  for (const text of ['aping $BONK lfg', '$BONK is pumping hard today, aping now']) {
+    play({ post_about_a_token: false, tokens: [] }, REAL_BONK_ROWS);
+    const body = JSON.parse((await resolve(text)).body);
+    assert.equal(body.status, 'choose', text);
+    assert.equal(body.candidates[0].address, BONK, text);
+    // Found by the proxy, not vouched for by the model: offered, never checked unasked.
+    assert.equal(body.token, null);
+    assert.ok(body.candidates.every((c) => c.confidence === 'medium'));
+  }
+
+  play({ post_about_a_token: false, tokens: [] }, [['solana', 'So11111111111111111111111111111111111111112', 'SOL', 14555508.2831]]);
+  const sol = JSON.parse((await resolve('$SOL to 500 by friday')).body);
+  assert.equal(sol.status, 'choose');
+  assert.equal(sol.candidates[0].symbol, 'SOL');
+  // "$500" is a price, not a cashtag: one search, for SOL.
+  assert.equal(searchCalls().filter((c) => c.url.includes('query=500')).length, 0);
+
+  // The model sends "" where it means no address. That is no address, not a made-up one.
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'BONK', address: '' })] }, REAL_BONK_ROWS);
+  const empty = JSON.parse((await resolve('BONK looks strong')).body);
+  assert.equal(empty.status, 'choose');
+  assert.equal(empty.candidates[0].address, BONK);
+
+  // A cashtag the model did report is not added twice, and keeps the model's confidence.
+  calls = [];
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'BONK' })] }, [['solana', BONK, 'Bonk', 5]]);
+  const once = JSON.parse((await resolve('$BONK only')).body);
+  assert.equal(once.status, 'resolved');
+  assert.equal(searchCalls().length, 1);
+
+  // No cashtag and nothing from the model is still nothing.
+  play({ post_about_a_token: false, tokens: [] });
+  assert.equal(JSON.parse((await resolve('gm, price is $500 today')).body).reason, 'no_token');
+});
+
+test('resolve: the real dogwifhat is offered for $WIF, though its symbol on chain is "$WIF"', async () => {
+  fresh();
+  for (const text of ['$WIF', '$WIF just flipped everything']) {
+    play({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF' })] }, REAL_WIF_ROWS);
+    const body = JSON.parse((await resolve(text)).body);
+    assert.equal(body.status, 'choose', text);
+    assert.deepEqual(body.candidates.map((c) => [c.network, c.symbol]), [['solana', '$WIF'], ['robinhood', 'WIF'], ['robinhood', 'WIF']]);
+    assert.equal(body.candidates[0].address, WIF);
+    assert.equal(body.candidates[0].liquidity_usd, 3390223.2337 + 86040.745);
+  }
+});
+
 test('resolve: a post that is only a link is link_only and asks nobody', async () => {
   fresh();
   for (const text of ['https://x.com/someone/status/1234567890?s=20', '  https://t.co/abc123 \n', 'https://x.com/a/status/1 https://t.co/x']) {
