@@ -51,11 +51,11 @@ Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code i
 - **Home.** Paste a token address from any chain CoinGecko covers and tap Check. `Chain.kt` works out the chain. Pasting a link keeps only the address inside it.
 - **Share.** From another app, share text or a link and pick Sniff ("Sniff this token"). `AddressFinder.kt` finds the first 32-byte Solana address or 0x address in the text.
 - **Scan.** Scan QR code opens the back camera. Frames are decoded on the phone with ZXing. The camera permission is asked for on that screen only.
-- **Data.** The app makes four calls to the proxy for the address: token info, token totals, its pools and its top holders. It never calls CoinGecko directly.
-- **Verdict.** `app/src/main/java/app/sniff/seeker/check/VerdictRules.kt` turns the numbers into Looks normal, Careful or Looks dangerous with two to four reasons. The thresholds are constants at the top of that file.
+- **Data.** The app makes four calls to the proxy for the address: token info, token totals, its pools and its top holders. Then it asks for the main pool's own page (locked liquidity) and, for a token CoinGecko does not list, a coin search for its ticker. It never calls CoinGecko directly.
+- **Verdict.** `app/src/main/java/app/sniff/seeker/check/VerdictRules.kt` turns the numbers into Pass, Caution or Danger, with one reason per check. Any single red flag is Danger, and a check with no data is named as not run. The thresholds are constants at the top of that file.
 - **Missing data.** A missing number becomes a "Not enough data" reason, never a pass.
 - **Dip check.** `DipCheck.kt` describes the last hour and day of the token's biggest pool. It does not affect the verdict.
-- **Alternatives.** After a Careful or Looks dangerous verdict the app asks the proxy's megafilter route for Solana pools that meet the rules' minimums, falls back to trending pools if that fails, and shows up to three whose pool passes the rules (`Alternatives.kt`).
+- **Alternatives.** After a Caution or Danger verdict the app asks the proxy's megafilter route for Solana pools that meet a set of pool minimums, falls back to trending pools if that fails, and shows up to three whose pool passes the rules (`Alternatives.kt`).
 - **Sentence.** After the verdict, the app posts the verdict word and the reason texts to `/api/explain` and shows the sentence that comes back, labelled as AI-written. `Explainer.kt` drops it if the call fails or the sentence argues with the verdict.
 - **Errors.** A bad address, an unknown token, shared text with no address, no internet and rate limits each get a plain message on the home screen.
 
@@ -66,7 +66,7 @@ Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code i
 Run 4 passed every step (9 December 2026, commit 6447586, API 34 emulator, [run 48387721092](https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/actions/runs/48387721092)). The driver's log shows:
 
 - **Wallet.** The app opened, connected to the mock wallet (the wallet showed the Sniff identity), signed the sign-in message, and showed "Wallet connected" and "You're signed in".
-- **Token checks through the live proxy.** Wrapped SOL and Bonk each gave a verdict screen (both Looks normal) with the CoinGecko attribution.
+- **Token checks through the live proxy.** Wrapped SOL and Bonk each gave a verdict screen (both Looks normal, under the rules of that time) with the CoinGecko attribution.
 - **Share to check.** Text with a link holding Bonk's address, sent to the app as a share, opened a verdict screen.
 
 The run saved 17 screenshots, a screen recording and the device log in the `sniff-e2e` artifact. The claims above come from what the driver read on screen. Look at the screenshots before relying on how anything looks.
@@ -131,7 +131,7 @@ The release APK has not been installed or run anywhere yet. Debug builds are sig
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 166 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 188 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |

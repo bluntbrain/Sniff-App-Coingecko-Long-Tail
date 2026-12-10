@@ -6,7 +6,7 @@
 
 **Before you ape, sniff it.**
 
-Sniff is a safety check for crypto tokens on Solana, Ethereum and the other chains CoinGecko's on-chain data covers. Give it a token and it answers with a friendly verdict: **Looks normal**, **Careful** or **Looks dangerous**, with the reasons in plain words. The data comes from the CoinGecko API.
+Sniff is a safety check for crypto tokens on Solana, Ethereum and the other chains CoinGecko's on-chain data covers. Give it a token and it answers with a verdict: **Pass**, **Caution** or **Danger**, with the reason for each check in plain words. The data comes from the CoinGecko API.
 
 Share a post or link with a token address to Sniff, scan a QR code, or paste the address.
 
@@ -35,7 +35,7 @@ sha256sum sniff-release-1.0.apk
 
 If you have a debug build of Sniff installed, uninstall it first. The release is signed with a new key, so Android will not install it over a debug build.
 
-This is the shrunk release build. Its signature verifies, but it has not yet been installed and run on a device; the emulator run tests the debug build.
+This is the shrunk release build. Its signature verifies and it has been run on an emulator, not yet on a real phone. It was built before the verdict rebuild described below, so it still shows the older words (Looks normal, Careful, Looks dangerous) and the older rules. The new rules are in the code on master and in a debug build from it.
 
 ## Demo video
 
@@ -65,16 +65,18 @@ All token data in Sniff comes from the CoinGecko API's on-chain (GeckoTerminal) 
 
 | CoinGecko endpoint | What Sniff does with it |
 | --- | --- |
-| `/onchain/networks/{network}/tokens/{address}` | Price, 24h volume and the token's own numbers for the verdict |
-| `/onchain/networks/{network}/tokens/{address}/info` | Name, symbol, holder count and whether CoinGecko lists the token |
-| `/onchain/networks/{network}/tokens/{address}/pools` | Pool money, the oldest pool's age, 1h and 24h price moves: the verdict's main inputs and the dip check |
-| `/onchain/networks/{network}/tokens/{address}/top_holders` | Share held by the 10 biggest wallets, on the chains CoinGecko has holder data for |
+| `/onchain/networks/{network}/tokens/{address}` | Price, market cap, fully diluted value, 24h volume and total pool money |
+| `/onchain/networks/{network}/tokens/{address}/info` | Name, symbol, holder count, the honeypot flag, mint and freeze authority, the developer wallet and its share, launchpad status, and whether CoinGecko lists the token |
+| `/onchain/networks/{network}/tokens/{address}/pools` | The pool addresses (taken out of the holder list), each pool's money and age, and the 1h and 24h price moves |
+| `/onchain/networks/{network}/tokens/{address}/top_holders` | The 10 biggest wallets, on the chains CoinGecko has holder data for |
+| `/onchain/networks/{network}/pools/{pool}` | How much of the main pool's liquidity is locked |
+| `/search` | For a token CoinGecko does not list: whether a ranked coin already uses its ticker |
 | `/onchain/search/pools` | Finds which chain a pasted address is a token on, across every network in one call |
 | `/onchain/networks/{network}/trending_pools` | The Explore list, with token names and pictures through `include=base_token` |
-| `/onchain/pools/megafilter` | "Tokens with stronger basics": pools that already meet the rules' minimums |
+| `/onchain/pools/megafilter` | "Tokens with stronger basics": pools that already meet a set of pool minimums |
 | `/onchain/networks` | The list of chains Sniff accepts and offers in the Explore filter |
 
-Fixed rules in [`VerdictRules.kt`](app/src/main/java/app/sniff/seeker/check/VerdictRules.kt) turn those numbers into the verdict. No model decides it.
+Fixed rules in [`VerdictRules.kt`](app/src/main/java/app/sniff/seeker/check/VerdictRules.kt) turn those numbers into the verdict. No model decides it. A full check is five calls, or six for a token CoinGecko does not list.
 
 ## How Solana Mobile is used
 
@@ -94,21 +96,25 @@ Sniff is a new project, not an existing one. The first commit is from 9 December
 In the Android app:
 
 - **Paste and check.** Paste a token address on the home screen and tap Check. Sniff works out the chain from the address (see "Which chains work").
-- **A rule-based verdict.** Looks normal, Careful or Looks dangerous, with two to four reasons. Fixed rules decide it, not a model. The rules are in [`VerdictRules.kt`](app/src/main/java/app/sniff/seeker/check/VerdictRules.kt).
+- **A rule-based verdict: Pass, Caution or Danger.** Fixed rules decide it, not a model. Each check ends as a red flag, a caution, clear or not run, and every one is shown with its reason. The rules are in [`VerdictRules.kt`](app/src/main/java/app/sniff/seeker/check/VerdictRules.kt).
+  - **Danger** is any single red flag. Nothing is averaged. The red flags: CoinGecko marks it a honeypot; someone can still mint or freeze; the top 10 wallets excluding identified pools hold over 50%; one wallet that is not an identified pool holds over 30%; under $10K in its pools, or no pool at all; pool money under 2% of market cap; none of the main pool's liquidity is locked; a fall of 50% or more in a day on at least $10K of trading; CoinGecko does not list the contract and a ranked coin already uses its ticker.
+  - **Caution** names its reason: top 10 excluding pools between 25% and 50%, or one wallet between 15% and 30%; the developer's wallet holds 5% or more, or is one of the biggest holders; locked liquidity unknown or under 90%; one pool holds over 95% of the liquidity, or the oldest pool is under 24 hours old; market cap under half of fully diluted value; no honeypot result and no mint or freeze data; a launchpad token that has not graduated; a 50% fall on thin trading. A main check that could not run (who holds it, pool money) is a Caution too.
+  - **Pass** reads like "No red flags in 12 of 13 checks. Not run: honeypot." It is only given when there is no red flag and no caution and the main checks ran. It never says the token is safe.
 - **What the rules look at:** how much money is in the token's trading pools, how old the oldest pool we can see is, how much of the supply the 10 biggest wallets hold, how much traded in the last day, a big price fall in the last day, and whether CoinGecko lists the token.
 - **Right pools only.** A token's pool list also includes pools where it is just the second coin. Sniff judges from pools where the token is the main coin, and adds a note if it had to fall back.
-- **Honest gaps.** If a number is missing the reason says "Not enough data", and a token with missing liquidity or age data is never marked Looks normal.
-- **Who holds it.** The share held by the 10 biggest wallets, the number of holders and the top three wallets. If CoinGecko has no holder data the card says so. 50% or more in the top 10 makes the verdict Careful, and 80% or more makes it Looks dangerous.
-- **One exception for big listed tokens.** If CoinGecko lists the token and it has at least $250K in its pools, top-10 concentration does not lower the verdict, because the biggest wallets of such tokens are usually trading pools and exchanges. The card still shows the number, with a note saying so. Unlisted tokens and tokens under $250K get the strict rule.
+- **Honest gaps.** A check with no data is shown as "Not run" and named under the verdict. Unknown is never read as a pass: a honeypot result of "unknown" is not a "no", a missing market cap is not zero, and a chain with no holder data gets no holder number.
+- **Who holds it.** The card reads "Top 10 wallets excluding identified pools: X%". A wallet is left out when its address is one of the pools CoinGecko returns for the token, or CoinGecko labels it "LP". The sum is over the 10 wallets CoinGecko lists, so with one pool left out it covers nine. Exchange and team wallets cannot be told apart, on Solana or anywhere else, so they are still counted, and the card says so. If CoinGecko gives a top 10 figure but no wallet list, the pools cannot be taken out and the check is marked not run.
+- **No exception for big listed tokens.** The older rule that waved through concentration on big listed tokens is gone. One result of following the rules to the letter: big tokens that trade mostly on exchanges come out as Danger, because their on-chain pools are under 2% of their market cap (Bonk, Pepe and USDT on Tron in the saved test data), or because ten wallets that are not identified pools hold over half (Wrapped BTC on Ethereum).
+- **The numbers.** Price, market cap, 24h volume and liquidity, a link to the token's page on CoinGecko (or GeckoTerminal, CoinGecko's on-chain site, for a token it does not list) and a button that copies the address.
 - **Dip check.** Says whether the token is dipping and by how much, from the last hour and last day of its biggest pool, and whether trading is busier or quieter than usual. It describes what happened. It does not predict anything and never changes the verdict.
-- **Tokens with stronger basics.** Under a Careful or Looks dangerous verdict, up to three tappable tokens. Sniff asks CoinGecko's megafilter for pools on the token's own chain that meet the rules' own minimums (at least $50K in the pool, at least 30 days old, at least $1K traded in a day, no fall of 50% or more, top 10 wallets under 50%, listed on CoinGecko, not a known honeypot), takes them in trending order, runs the pool rules on the answer itself and shows the three with the biggest pools. If that call fails or has nothing, it falls back to trending pools. They are not tokens similar to the one you checked, and the card never calls them safe. Tap one to run the full check on it.
+- **Tokens with stronger basics.** Under a Caution or Danger verdict, up to three tappable tokens. Sniff asks CoinGecko's megafilter for pools on the token's own chain that meet a set of pool minimums (at least $50K in the pool, at least 30 days old, at least $1K traded in a day, no fall of 50% or more, top 10 wallets under 50%, listed on CoinGecko, not a known honeypot), takes them in trending order, checks those pool minimums on the answer itself and shows the three with the biggest pools. If that call fails or has nothing, it falls back to trending pools. They are not tokens similar to the one you checked, and the card never calls them safe. Tap one to run the full check on it.
 - **Explore.** A list of tokens from CoinGecko's trending pools, with name, symbol, price, 24h change and chain, and a chain filter that opens with Solana, Ethereum, Base, BNB Chain, Polygon and Arbitrum and then lists every other chain by name. Each row shows the token's picture from CoinGecko's own image link (cached in memory and on disk by Coil), or a circle with the symbol's first letters when there is no picture or it fails to load. Eleven chains have an icon bundled in the app (Solana, Ethereum, Base, BNB Chain, Polygon, Arbitrum, Optimism, Avalanche, Tron, TON, Sui); every other chain gets a plain circle with its initials, because CoinGecko's network list has no logos. Tapping one runs the normal check. Trending is not a verdict, and the page says so. It has not been seen running on a device or emulator.
 - **Share to check.** Share text or a link from another app and pick Sniff. It finds the first Solana or 0x address in the text and checks it.
 - **Scan a QR code.** The camera reads a QR code on the phone (CameraX and ZXing, no picture leaves the device). Camera permission is asked for when you open the scan screen, with a way forward if you say no.
 - **One plain sentence.** After the rules decide the verdict, the proxy writes one sentence about it with a language model. It is labelled as AI-written, it never changes the verdict, and the app drops it if it argues with the verdict or fails to arrive, and shows its own line instead.
 - **Onboarding.** Three full-screen slides the first time the app opens, with Skip and Get started. Shown once.
-- **Haptics.** A light click on taps, a double tick when a wallet connects, a sign-in works or a QR code is read, a triple buzz on errors, and a verdict buzz that gets stronger from Looks normal to Careful to Looks dangerous. Silent if touch feedback is off in the phone's settings.
-- **Motion.** The mascot plays a short silent looping video for every mood: the home screen, loading, Looks normal, Careful, Looks dangerous, not enough data, wallet connected, nothing found and errors, with a still picture as the fallback. Each has a light and a dark version with the screen's background colour painted in, so the puppy sits straight on the screen with no card around it. Buttons squash when pressed, result cards slide in one after another, the verdict card washes into its colour, and Looks dangerous gives a short shake. With animations removed in the phone's settings, nothing moves and the videos are replaced by stills.
+- **Haptics.** A light click on taps, a double tick when a wallet connects, a sign-in works or a QR code is read, a triple buzz on errors, and a verdict buzz that gets stronger from Pass to Caution to Danger. Silent if touch feedback is off in the phone's settings.
+- **Motion.** The mascot plays a short silent looping video for every mood: the home screen, loading, Pass, Caution, Danger, not enough data, wallet connected, nothing found and errors, with a still picture as the fallback. Each has a light and a dark version with the screen's background colour painted in, so the puppy sits straight on the screen with no card around it. Buttons squash when pressed, result cards slide in one after another, the verdict card washes into its colour, and Danger gives a short shake. With animations removed in the phone's settings, nothing moves and the videos are replaced by stills.
 - **Friendly errors** for a bad address, a token CoinGecko doesn't know, shared text with no address, no internet and too many requests.
 - **Wallet connect (optional).** Connect a Solana wallet, sign a short sign-in message, disconnect. Checking tokens does not need it. It uses Solana mainnet-beta for wallet connect and message signing only. The app makes no transactions and never touches funds.
 - **Light and dark**, following the phone.
@@ -117,15 +123,19 @@ Behind it:
 
 - **A small proxy** in [`proxy/`](proxy/README.md) holds the CoinGecko and OpenRouter keys. The app only talks to the proxy and has no key in it.
 
-What the rules do not check yet: whether the contract can mint or freeze, or anything about the team. A Looks normal verdict means the basics above look fine. It does not mean the token is safe.
+What the rules cannot check, because CoinGecko's data does not have it: buy and sell taxes, upgradeable (proxy) contracts, sniper or bundled launch wallets, and anything about the team. The result screen says this under the reasons.
+
+Rules in the spec that are not built, because the data for them is not fetched: a token delisted while still trading, circulating supply growing over 10% in 30 days, the share of volume on low-ranked exchanges or stale and anomalous tickers, and community reports (the field is not in the answers CoinGecko gives today). None of these is shown as checked. The 90-day drawdown rule only fires with under $10K of liquidity, which is already a red flag by itself, so it changes no verdict.
+
+A Pass means no red flag in the checks that ran. It does not mean the token is safe.
 
 ### Verified, and not
 
 | | |
 | --- | --- |
 | Builds | `./gradlew assembleDebug` makes a debug APK (about 20.6 MB) |
-| Unit tests | 166 pass (17 more, the screenshot renders, are skipped unless asked for): a layout test that measures the entry screen fits without scrolling, the rules, chain detection, the per-chain coverage notes, the Explore list and its chain filter, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
-| Real data | The parsers are tested against real responses saved from the live proxy (Bonk token, info, pools, top holders, and trending pools) |
+| Unit tests | 188 pass (20 more, the screenshot renders, are skipped unless asked for): a layout test that measures the entry screen fits without scrolling, the rules, chain detection, the per-chain coverage notes, the Explore list and its chain filter, the JSON parsing, holders, dip check, alternatives, address finding, QR decoding from a drawn QR picture, the explanation sentence, the error paths against a fake proxy on localhost, and the wallet flow against a fake wallet |
+| Real data | The parsers and the rules are tested against real responses saved from the live proxy: Bonk, Pepe, Wrapped BTC, USDT on Tron and trending pools, plus the four tokens the verdict rebuild was checked on (cirBTC on Arc, TWO, CLAUDIA and TripleT on Solana) with their main pool's page, and one coin search answer. The four have their verdict and every reason line asserted in [`VerdictFixtureTest.kt`](app/src/test/java/app/sniff/seeker/check/VerdictFixtureTest.kt) |
 | Live proxy | The app's own check code was run on a computer against the live proxy for Wrapped SOL, Bonk and USDC. `/api/explain` was called by hand and answered |
 | Screens | The home, onboarding, Explore and result screens are drawn to images on a computer by a screenshot test (see "Screenshots"). The wallet and scan screens are not in it |
 | Release build | A signed, shrunk release APK builds (about 4.7 MB) and its signature verifies. It has not been installed or run anywhere, so shrinking has not been proven harmless at runtime |
@@ -156,7 +166,7 @@ What each chain gets:
 | Top holders | The 21 chains CoinGecko documents for holders: Solana, Ethereum, Base, BNB Chain, Polygon, Arbitrum, Optimism, Avalanche, Stable, Robinhood, Linea, Arc, Monad, Unichain, ZkSync, World Chain, HyperEVM, TON, Sui, Ronin, Bittensor | Every other chain (Tron, for example). The card says "Top holders aren't in CoinGecko's data for this chain", the holder list is not requested, and the verdict is not marked down for it. |
 | Tokens with stronger basics | Every chain, from that chain's own pools | CoinGecko's megafilter may return nothing on small chains, and then trending pools are used |
 
-The verdict card names the chain and says which checks ran and which had no data. The wallet connect flow is still Solana only.
+The verdict card names the chain and says how many checks ran and which did not. The wallet connect flow is still Solana only.
 
 Checked against the live proxy from a computer on 10 Dec 2026, with the app's own check code: Bonk and Wrapped SOL (Solana), PEPE and LayerZero (Ethereum), USDT (Tron, no holder data), an address that is a token on seven chains (the app asked which), WBTC (found on two chains), and a Bitcoin address (explained, not checked). None of this has been seen running on a phone or emulator.
 
@@ -170,7 +180,7 @@ This is the full design. Steps 1, 3 and 4 exist today. Dip Check exists in a sim
 
 1. **Share.** Tap Share on a post, link or token address and pick Sniff.
 2. **Loading.** Sniff finds the token, checks liquidity and holders, and compares it with tokens like it.
-3. **Verdict.** One line: Looks normal, Careful or Looks dangerous.
+3. **Verdict.** One word: Pass, Caution or Danger.
 4. **Why.** Four short reasons: how old the token is, how much liquidity is in the pool, how much the top wallets hold, and whether the price already pumped.
 5. **Dip Check.** What happened to tokens that looked like this one.
 6. **Next step.** Watch it (get an alert later) or Buy via wallet.
@@ -191,7 +201,7 @@ It compares the token with similar Solana tokens and shows the answer as ten paw
 
 Partly built: the app shows up to three trending tokens that pass the pool rules, as tappable cards. The design below (similar tokens, a verdict chip on each, a side-by-side screen) is not built.
 
-In the design, when a token comes back Careful or Looks dangerous, Sniff doesn't stop at "no". It shows two or three similar tokens, from the same category or story, that carry much less risk. Each one has its own verdict chip, age, liquidity and a one-line reason it is safer.
+In the design, when a token comes back Caution or Danger, Sniff doesn't stop at "no". It shows two or three similar tokens, from the same category or story, that carry much less risk. Each one has its own verdict chip, age, liquidity and a one-line reason it is safer.
 
 Tap **Check this one** to open a **Why it's safer** screen that puts the two tokens side by side.
 
@@ -204,6 +214,8 @@ These are the design mockups, not screenshots of the app. All nine screens, in l
 ![All screens, light mode](design/previews/all-screens-light.png)
 
 ![All screens, dark mode](design/previews/all-screens-dark.png)
+
+These previews were drawn before the verdict words changed to Pass, Caution and Danger, so they show the older words.
 
 A closer look:
 
