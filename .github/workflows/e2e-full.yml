@@ -1,0 +1,120 @@
+name: E2E full pass
+
+# Manual only. Installs Sniff clean on an emulator and walks every screen and state in
+# the light and the dark theme: entry, loading, verdicts, Explore, error cases, and the
+# wallet flow with Solana Mobile's mock wallet. Token checks use the live proxy.
+# The screenshots and a plain report are committed to docs/screenshots/e2e, pass or fail.
+# No secrets: the mock wallet makes a throwaway key on the emulator.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk:
+        description: "debug: built from this commit. release: the signed APK in proxy/public, the one people download."
+        type: choice
+        options: [debug, release]
+        default: debug
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-full
+  cancel-in-progress: true
+
+env:
+  MOCK_WALLET_REPO: https://github.com/solana-mobile/mock-mwa-wallet
+  MOCK_WALLET_COMMIT: d444aff0c72dadd0f5c442ea2bc3559b62916e01
+
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    # The run commits its screenshots and report to docs/screenshots/e2e.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk /usr/share/swift
+
+      # Sniff builds with JDK 21. The mock wallet uses an older Gradle that wants JDK 17.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pick the Sniff APK
+        run: |
+          if [ "${{ inputs.apk }}" = "release" ]; then
+            APK=proxy/public/sniff-release-1.0.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+            APK=app/build/outputs/apk/debug/app-debug.apk
+          fi
+          echo "SNIFF_APK=$APK" >> "$GITHUB_ENV"
+          echo "E2E_APK_KIND=${{ inputs.apk || 'debug' }}" >> "$GITHUB_ENV"
+          echo "E2E_APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Build the mock wallet debug APK
+        run: |
+          git clone "$MOCK_WALLET_REPO" "$RUNNER_TEMP/mock-wallet"
+          cd "$RUNNER_TEMP/mock-wallet"
+          git checkout "$MOCK_WALLET_COMMIT"
+          touch local.properties
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew assembleDebug --no-daemon
+
+      # Used to check that no screenshot is a blank screen.
+      - name: Install Pillow
+        run: python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+
+      - name: Run the full pass on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WALLET_APK: ${{ runner.temp }}/mock-wallet/app/build/outputs/apk/debug/app-debug.apk
+          E2E_OUT: e2e-full-out
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash e2e/full-pass.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sniff-e2e-full
+          path: e2e-full-out/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Committed pass or fail, so a failed run can be read too.
+      - name: Commit the screenshots and the report
+        if: always()
+        run: |
+          [ -f e2e-full-out/report.md ] || { echo "::error title=E2E full pass::no report was written"; exit 1; }
+          git rm -rq --ignore-unmatch docs/screenshots/e2e
+          mkdir -p docs/screenshots/e2e
+          cp e2e-full-out/light-*.png e2e-full-out/dark-*.png e2e-full-out/report.md docs/screenshots/e2e/
+          [ -f e2e-full-out/crashes.txt ] && cp e2e-full-out/crashes.txt docs/screenshots/e2e/
+          git config user.name "bluntbrain"
+          git config user.email "34113569+bluntbrain@users.noreply.github.com"
+          git add docs/screenshots/e2e
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Add the end-to-end pass screenshots and report"
+          git pull -q --rebase origin master
+          git push -q origin HEAD:master
