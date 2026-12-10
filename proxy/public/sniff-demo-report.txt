@@ -1,29 +1,21 @@
-Re-encoded after publishing (same footage from the run below, nothing cut):
-the recording had one keyframe and long gaps between frames, so some players
-showed the wrong last frame or a black tail. It is now constant 30 frames a
-second with a keyframe every 2 seconds, and the last frame is held 1.5 seconds.
-re_encoded_size_bytes: 10791783
-re_encoded_duration_seconds: 167.300000
-re_encoded_frame_size: 1080x2400
-audio: none
-
 Sniff demo video, recorded by the E2E emulator workflow in demo mode.
-commit recorded: 417c243f6ea1f0a3bfd150f57272ccef827b9ca8
-run: https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/actions/runs/48467751196
+commit recorded: 8a1d7c45d7069c32a0c51e7f320d28f2de7ddc31
+run: https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/actions/runs/48474586083
 
-published file: sniff-demo.mp4 (copied as recorded)
-published_size_bytes: 7528934
-published_duration_seconds: 165.811722
+published file: sniff-demo.mp4 (re-encoded to h264 at 30 frames a second, last frame held 1.5s)
+published_size_bytes: 9986590
+published_duration_seconds: 155.733333
 published_frame_size: 1080x2400
 audio: none
+keyframes: 85
 
 As recorded on the emulator:
 video: e2e-out/sniff-demo.mp4
-size_bytes: 7540199
-duration_seconds: 165.811722
+size_bytes: 7779954
+duration_seconds: 154.235633
 frame_size: 1080x2400
-brightness_every_10s: 218.708 209.449 212.758 212.745 214.672 219.432 211.569 212.169 210.843 211.16 209.453 213.99 136.522 209.797 124.093 170.112 209.821 
-frames_sampled: 17, frames_with_a_picture: 17
+brightness_every_10s: 218.707 209.449 212.904 213.536 217.998 211.534 211.609 210.772 211.815 209.56 209.487 136.52 209.879 213.614 170.113 
+frames_sampled: 15, frames_with_a_picture: 15
 result: ok
 
 Steps seen on screen while recording:
@@ -37,14 +29,12 @@ PASS  verdict card shows
 PASS  verdict on screen  Looks normal
 PASS  result: Data by CoinGecko API on screen  
 PASS  back to the entry screen  
-PASS  entry screen shows again  
 PASS  open Explore  
 PASS  Explore shows trending tokens  
 PASS  Explore: Data by CoinGecko API on screen  
 PASS  pick Ethereum in the chain filter  
 PASS  Explore shows Ethereum  
 PASS  leave Explore  
-PASS  entry screen after Explore  
 PASS  open the wallet screen  
 PASS  wallet screen shows  
 PASS  tap Connect wallet  
@@ -55,4 +45,5 @@ PASS  tap Sign in with wallet
 PASS  mock wallet asks to sign  
 PASS  wallet shows the Sniff sign-in message  
 PASS  Sniff shows You're signed in  
-PASS  the flow fits in the recording  173s of 175s
+PASS  the signed-in screen was held inside the recording  reached at 156s, held 6s, limit 175s
+brightness_of_last_frame: 209.91
