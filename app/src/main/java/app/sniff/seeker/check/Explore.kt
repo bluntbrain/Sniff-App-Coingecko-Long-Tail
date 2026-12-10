@@ -15,9 +15,12 @@ data class TrendingToken(
     val symbol: String,
     val priceUsd: Double?,
     val change24hPct: Double?,
-    /** The chain's name as shown to people. Sniff only checks Solana tokens today. */
-    val chain: String = Explore.CHAIN,
-)
+    /** CoinGecko's network id, for example "solana" or "eth". */
+    val network: String = Networks.SOLANA,
+) {
+    /** The chain's name as shown to people. */
+    val chain: String get() = Networks.name(network)
+}
 
 sealed interface ExploreOutcome {
     data class Found(val tokens: List<TrendingToken>) : ExploreOutcome
@@ -25,13 +28,28 @@ sealed interface ExploreOutcome {
 }
 
 /**
- * The Explore list: tokens from CoinGecko's trending Solana pools, in CoinGecko's order.
+ * The Explore list: tokens from CoinGecko's trending pools on one network, in CoinGecko's order.
  * Being on this list says nothing about a token. Tapping a row runs the normal check.
  */
 object Explore {
-    const val PATH = Alternatives.TRENDING_PATH
-    const val CHAIN = "Solana"
+    const val NETWORKS_PATH = "/api/networks"
     const val MAX = 20
+
+    fun path(network: String): String = Alternatives.trendingPath(network)
+
+    /** The networks the filter opens with, in this order. The rest follow by name. */
+    val FIRST_NETWORKS = listOf("solana", "eth", "base", "bsc", "polygon_pos", "arbitrum", "bitcoin")
+
+    /**
+     * Orders the filter: the well-known networks first, then every other network CoinGecko
+     * lists, by name. Only networks CoinGecko actually lists are offered, so one it has no
+     * on-chain data for (Bitcoin, today) does not appear. Solana is always there.
+     */
+    fun orderNetworks(listed: List<String>): List<String> {
+        val all = (listed + Networks.SOLANA).distinct()
+        val first = FIRST_NETWORKS.filter { it in all }
+        return first + (all - first.toSet()).sortedBy { Networks.name(it).lowercase() }
+    }
 
     /** Asks for each pool's base token too, which carries the full name and symbol. */
     val QUERY: Map<String, String> = mapOf("include" to "base_token", "duration" to "24h")
@@ -43,7 +61,7 @@ object Explore {
         "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
     )
 
-    fun parse(body: String): List<TrendingToken> {
+    fun parse(body: String, network: String = Networks.SOLANA): List<TrendingToken> {
         val root = try {
             JSONObject(body)
         } catch (e: JSONException) {
@@ -51,6 +69,7 @@ object Explore {
         }
         val data = root.optJSONArray("data") ?: return emptyList()
 
+        val prefix = "${network}_"
         // "included" holds the tokens, keyed by ids like "solana_<address>".
         val named = HashMap<String, Pair<String?, String?>>()
         val included = root.optJSONArray("included")
@@ -66,9 +85,10 @@ object Explore {
             val pool = data.optJSONObject(i) ?: continue
             val id = pool.optJSONObject("relationships")?.optJSONObject("base_token")
                 ?.optJSONObject("data")?.optString("id").orEmpty()
-            if (!id.startsWith("solana_")) continue
-            val address = id.removePrefix("solana_")
-            if (!SolanaAddress.isValid(address) || address in SKIPPED || !seen.add(address)) continue
+            if (!id.startsWith(prefix)) continue
+            val address = id.removePrefix(prefix)
+            val valid = if (network == Networks.SOLANA) SolanaAddress.isValid(address) else ChainDetector.detect(address) != AddressKind.Invalid
+            if (!valid || address in SKIPPED || !seen.add(address)) continue
             val attrs = pool.optJSONObject("attributes") ?: continue
             // A pool is named like "BONK / SOL", so its first half is the symbol.
             val poolSymbol = text(attrs, "name")?.substringBefore(" / ")?.trim()?.takeIf { it.isNotEmpty() }
@@ -79,6 +99,7 @@ object Explore {
                 symbol = clip(symbol, 12),
                 priceUsd = number(attrs, "base_token_price_usd")?.takeIf { it > 0 },
                 change24hPct = attrs.optJSONObject("price_change_percentage")?.let { number(it, "h24") },
+                network = network,
             )
             if (out.size == MAX) break
         }
@@ -127,16 +148,30 @@ class ExploreFinder(
     private val client: ProxyClient,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    suspend fun load(): ExploreOutcome = withContext(io) {
+    suspend fun load(network: String = Networks.SOLANA): ExploreOutcome = withContext(io) {
         try {
-            val response = client.get(Explore.PATH, Explore.QUERY)
+            val response = client.get(Explore.path(network), Explore.QUERY)
             when (response.status) {
-                200 -> ExploreOutcome.Found(Explore.parse(response.body))
+                200 -> ExploreOutcome.Found(Explore.parse(response.body, network))
                 429 -> ExploreOutcome.Failed(CheckMessages.rateLimited())
                 else -> ExploreOutcome.Failed(CheckMessages.server())
             }
         } catch (e: IOException) {
             ExploreOutcome.Failed(CheckMessages.offline())
         }
+    }
+
+    /**
+     * The networks for the filter, in display order. If the list cannot be loaded the
+     * well-known ones are offered, which the proxy accepts all the same once it has its list.
+     */
+    suspend fun networks(): List<String> = withContext(io) {
+        val listed = try {
+            val response = client.get(Explore.NETWORKS_PATH, emptyMap())
+            if (response.status == 200) Networks.learn(response.body) else emptyList()
+        } catch (e: IOException) {
+            emptyList()
+        }
+        Explore.orderNetworks(listed.ifEmpty { Explore.FIRST_NETWORKS - "bitcoin" })
     }
 }

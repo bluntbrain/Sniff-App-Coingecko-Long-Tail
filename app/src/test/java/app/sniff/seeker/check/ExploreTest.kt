@@ -3,6 +3,7 @@ package app.sniff.seeker.check
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +70,36 @@ class ExploreTest {
     }
 
     @Test
+    fun `another chain's trending answer gives rows labelled with that chain`() {
+        val rows = Explore.parse(live("eth-trending-pools.json"), "eth")
+        assertTrue(rows.isNotEmpty())
+        assertTrue(rows.all { it.network == "eth" && it.chain == "Ethereum" })
+        assertTrue(rows.all { ChainDetector.detect(it.address) is AddressKind.Evm })
+        assertTrue(rows.all { it.name.isNotBlank() && it.symbol.isNotBlank() })
+        // Read as the wrong chain, nothing matches: rows are never mislabelled.
+        assertEquals(emptyList<TrendingToken>(), Explore.parse(live("eth-trending-pools.json"), "solana"))
+        assertEquals(emptyList<TrendingToken>(), Explore.parse(live("trending-pools-with-tokens.json"), "eth"))
+    }
+
+    @Test
+    fun `the filter opens with the well-known chains, then the rest by name, from the real list`() {
+        val listed = Networks.learn(live("networks.json"))
+        assertTrue(listed.size > 100)
+        val ordered = Explore.orderNetworks(listed)
+        // CoinGecko lists no Bitcoin network, so the filter cannot offer one.
+        assertFalse("bitcoin" in listed)
+        assertEquals(listOf("solana", "eth", "base", "bsc", "polygon_pos", "arbitrum"), ordered.take(6))
+        assertEquals(listed.toSet(), ordered.toSet())
+        assertEquals(ordered.size, ordered.distinct().size)
+        val rest = ordered.drop(6).map { Networks.name(it).lowercase() }
+        assertEquals(rest.sorted(), rest)
+        // If CoinGecko ever lists Bitcoin, it takes its place after Arbitrum.
+        assertEquals("bitcoin", Explore.orderNetworks(listed + "bitcoin")[6])
+        // With no list at all, Solana is still offered.
+        assertEquals(listOf("solana"), Explore.orderNetworks(emptyList()))
+    }
+
+    @Test
     fun `prices and changes are written plainly`() {
         assertEquals("$61,234", Explore.price(61234.4))
         assertEquals("$12.35", Explore.price(12.349))
@@ -92,6 +123,21 @@ class ExploreTest {
         assertEquals(8, (ok as ExploreOutcome.Found).tokens.size)
         assertEquals("/api/onchain/networks/solana/trending_pools", asked.single().first)
         assertEquals(mapOf("include" to "base_token", "duration" to "24h"), asked.single().second)
+
+        asked.clear()
+        val finder = ExploreFinder(ProxyClient { path, query ->
+            asked += path to query
+            ProxyResponse(200, if (path == "/api/networks") live("networks.json") else live("eth-trending-pools.json"))
+        })
+        val eth = finder.load("eth") as ExploreOutcome.Found
+        assertEquals("/api/onchain/networks/eth/trending_pools", asked.single().first)
+        assertTrue(eth.tokens.all { it.network == "eth" })
+        assertEquals(listOf("solana", "eth", "base", "bsc", "polygon_pos", "arbitrum"), finder.networks().take(6))
+        // The list failing still leaves a usable filter.
+        assertEquals(
+            listOf("solana", "eth", "base", "bsc", "polygon_pos", "arbitrum"),
+            ExploreFinder(ProxyClient { _, _ -> ProxyResponse(503, "{}") }).networks(),
+        )
 
         suspend fun kind(client: ProxyClient) = (ExploreFinder(client).load() as ExploreOutcome.Failed).problem.kind
         assertEquals(CheckProblemKind.RATE_LIMITED, kind(ProxyClient { _, _ -> ProxyResponse(429, "{}") }))

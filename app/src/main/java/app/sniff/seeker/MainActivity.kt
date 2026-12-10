@@ -165,8 +165,9 @@ class MainActivity : ComponentActivity() {
                                 state = explore,
                                 checking = check.loading,
                                 checkProblem = check.problem,
-                                // The same entry point as a pasted, shared or scanned address.
-                                onPick = checkViewModel::checkAddress,
+                                // The row already says which chain it is on, so nothing has to be looked up.
+                                onPick = { token -> checkViewModel.checkOn(token.network, token.address) },
+                                onSelectNetwork = exploreViewModel::select,
                                 onRefresh = exploreViewModel::refresh,
                                 onBack = leave,
                                 onOpenAttribution = ::openCoinGecko,

@@ -1,6 +1,7 @@
 package app.sniff.seeker.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,13 +13,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +39,7 @@ import app.sniff.seeker.ExploreUiState
 import app.sniff.seeker.R
 import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.check.Explore
+import app.sniff.seeker.check.Networks
 import app.sniff.seeker.check.TrendingToken
 import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.MascotAssets
@@ -43,8 +50,9 @@ import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 
 /**
- * Trending Solana tokens from CoinGecko. Tapping a row runs the same check as pasting
- * its address: [onPick] gets the address and the usual result screen follows.
+ * Trending tokens from CoinGecko on one chain, with a filter to switch chain. Tapping a
+ * row runs the normal check on that chain: [onPick] gets the row and the usual result
+ * screen follows.
  * [checking] and [checkProblem] come from that check, so the page can show it running
  * or failing without leaving the list.
  */
@@ -53,7 +61,8 @@ fun ExploreScreen(
     state: ExploreUiState,
     checking: Boolean,
     checkProblem: CheckProblem?,
-    onPick: (String) -> Unit,
+    onPick: (TrendingToken) -> Unit,
+    onSelectNetwork: (String) -> Unit,
     onRefresh: () -> Unit,
     onBack: () -> Unit,
     onOpenAttribution: () -> Unit,
@@ -107,7 +116,7 @@ fun ExploreScreen(
                         state.loading -> "Fetching what's moving..."
                         problem != null -> problem.title
                         state.tokens != null && tokens.isEmpty() -> "Nothing trending right now"
-                        else -> "Trending on Solana"
+                        else -> "Trending on ${Networks.name(state.network)}"
                     },
                     style = MaterialTheme.typography.headlineMedium,
                     color = colors.text,
@@ -119,7 +128,8 @@ fun ExploreScreen(
                         checking -> "Checking the token you picked."
                         state.loading -> "Asking CoinGecko for the trending list."
                         problem != null -> problem.body
-                        state.tokens != null && tokens.isEmpty() -> "CoinGecko sent an empty list. Try Refresh in a moment."
+                        state.tokens != null && tokens.isEmpty() ->
+                            "CoinGecko sent no trending tokens for ${Networks.name(state.network)}. Try Refresh, or pick another chain."
                         else -> "What's being traded most right now. Trending is not a verdict: tap a token and Sniff checks it."
                     },
                     style = MaterialTheme.typography.bodyLarge,
@@ -128,17 +138,52 @@ fun ExploreScreen(
                 )
             }
 
+            NetworkFilter(state.networks, state.network, enabled = !checking, onSelect = onSelectNetwork)
+
             if (tokens.isNotEmpty()) {
                 Attribution(onOpenAttribution)
                 tokens.forEachIndexed { i, token ->
                     Box(Modifier.appear(i.coerceAtMost(6))) {
-                        TokenRow(token, enabled = !checking, onClick = { onPick(token.address) })
+                        TokenRow(token, enabled = !checking, onClick = { onPick(token) })
                     }
                 }
             }
 
             Attribution(onOpenAttribution)
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** One chip per chain, in a row that scrolls sideways. The chosen one is filled. */
+@Composable
+private fun NetworkFilter(networks: List<String>, selected: String, enabled: Boolean, onSelect: (String) -> Unit) {
+    val colors = Biscuit.colors
+    val haptic = rememberHaptic()
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Chain filter" },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(networks, key = { it }) { id ->
+            val chosen = id == selected
+            val shape = RoundedCornerShape(50)
+            Text(
+                text = Networks.name(id),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (chosen) colors.onPrimary else colors.text,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (chosen) colors.primary else colors.surface)
+                    .border(2.dp, colors.outline, shape)
+                    .selectable(selected = chosen, enabled = enabled, role = Role.Tab) {
+                        haptic(HapticEvent.SEGMENT)
+                        onSelect(id)
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
         }
     }
 }
@@ -194,6 +239,8 @@ private fun TokenRow(token: TrendingToken, enabled: Boolean, onClick: () -> Unit
     }
 }
 
+private val SAMPLE_NETWORKS = listOf("solana", "eth", "base", "bsc", "polygon_pos", "arbitrum")
+
 private val SAMPLE = listOf(
     TrendingToken("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "Bonk", "BONK", 0.00002891, 12.4),
     TrendingToken("9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump", "Fartcoin", "FARTCOIN", 0.4512, -8.2),
@@ -203,11 +250,11 @@ private val SAMPLE = listOf(
 @Preview(name = "Explore")
 @Composable
 private fun ExplorePreview() = SniffTheme(darkTheme = false) {
-    ExploreScreen(ExploreUiState(tokens = SAMPLE), false, null, {}, {}, {}, {})
+    ExploreScreen(ExploreUiState(tokens = SAMPLE, networks = SAMPLE_NETWORKS), false, null, {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Explore dark")
 @Composable
 private fun ExploreDarkPreview() = SniffTheme(darkTheme = true) {
-    ExploreScreen(ExploreUiState(tokens = SAMPLE), false, null, {}, {}, {}, {})
+    ExploreScreen(ExploreUiState(tokens = SAMPLE, networks = SAMPLE_NETWORKS), false, null, {}, {}, {}, {}, {})
 }
