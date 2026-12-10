@@ -94,6 +94,8 @@ fun ResultScreen(
     alternatives: List<Alternative> = emptyList(),
     onPickAlternative: (String) -> Unit = {},
     sentence: String? = null,
+    /** True when the token was found from the words of a shared post, not from an address. */
+    fromPost: Boolean = false,
 ) {
     val colors = Biscuit.colors
     val look = lookFor(report, colors)
@@ -161,6 +163,14 @@ fun ResultScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                 )
+                if (fromPost) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "From the post: ${facts.symbol ?: WalletMessages.shortAddress(facts.address, edge = 6)} on ${Networks.name(facts.network)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 // Says which checks ran, so the verdict never reads as covering more than it did.
                 Text(Coverage.summary(report), style = MaterialTheme.typography.bodySmall, color = colors.muted)

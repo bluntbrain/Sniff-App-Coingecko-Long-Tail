@@ -146,7 +146,7 @@ fun HomeScreen(
                 if (choices != null) {
                     // A list of up to eight chains cannot always fit, so this card alone scrolls inside its space.
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        ChainChooser(choices, enabled = !state.loading, onPickNetwork, onOpenAttribution)
+                        ChainChooser(choices, enabled = !state.loading, onPickNetwork, onOpenAttribution, fromPost = state.fromPost)
                     }
                 } else if (!typing) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -179,13 +179,19 @@ fun HomeScreen(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     ) {
                         Text(
-                            text = if (state.loading) "Sniffing…" else "Before you ape, sniff it.",
+                            text = when {
+                                state.resolving -> "Looking for the token in that post"
+                                state.loading -> "Sniffing…"
+                                else -> "Before you ape, sniff it."
+                            },
                             style = MaterialTheme.typography.headlineSmall,
                             color = colors.text,
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            text = if (state.loading) {
+                            text = if (state.resolving) {
+                                "Reading the post, then looking the token up on CoinGecko."
+                            } else if (state.loading) {
                                 "Checking pools and trading. A few seconds."
                             } else {
                                 "Paste a token address from any chain."
@@ -265,25 +271,31 @@ private fun ChainChooser(
     enabled: Boolean,
     onPickNetwork: (NetworkHit) -> Unit,
     onOpenAttribution: () -> Unit,
+    /** The choices came from the words of a shared post, not from one address. */
+    fromPost: Boolean = false,
 ) {
     val colors = Biscuit.colors
     StickerCard(fill = colors.carefulSoft) {
         Text(
-            "This address is a token on ${hits.size} chains",
+            if (fromPost) "Which token did the post mean?" else "This address is a token on ${hits.size} chains",
             style = MaterialTheme.typography.titleLarge,
             color = colors.text,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "The same address can be a different token on each chain. Pick the one you mean.",
+            if (fromPost) {
+                "Sniff found these on CoinGecko from the words in the post. Copies of a token often use the same name, so pick with care."
+            } else {
+                "The same address can be a different token on each chain. Pick the one you mean."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = colors.muted,
         )
         hits.take(NetworkChoice.MAX).forEach { hit ->
             Spacer(Modifier.height(12.dp))
             BiscuitButton(
-                text = NetworkChoice.label(hit),
+                text = if (fromPost) NetworkChoice.postLabel(hit) else NetworkChoice.label(hit),
                 onClick = { onPickNetwork(hit) },
                 enabled = enabled,
                 primary = false,
