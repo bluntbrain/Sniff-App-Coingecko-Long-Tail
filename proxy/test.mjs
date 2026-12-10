@@ -28,12 +28,15 @@ let networkCalls = 0;
 
 let calls = [];
 let nextResponse = null;
+// When set, answers every fetch. The resolve tests use it to play both the model and CoinGecko.
+let router = null;
 globalThis.fetch = async (url, options) => {
   if (String(url).includes('/onchain/networks?page=')) {
     networkCalls++;
     return new Response(JSON.stringify(NETWORKS), { status: networksStatus });
   }
   calls.push({ url: String(url), options });
+  if (router) return router(String(url), options);
   if (nextResponse) return nextResponse;
   return new Response(JSON.stringify({ data: { id: 'fake' } }), { status: 200 });
 };
@@ -473,6 +476,262 @@ test('images: included tokens are cut down to id, name, symbol and image, and ke
   nextResponse = null;
   assert.equal(JSON.parse(info.body).included.length, 5);
   assert.deepEqual(_slimIncluded([null, 3, { type: 'token' }]), []);
+});
+
+// ---- /api/resolve ----
+
+const BONK = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+const WIF = 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm';
+const PEPE = '0x6982508145454Ce325dDbE47a25d4ec3d2311933';
+const resolveBody = (text) => JSON.stringify({ text });
+const resolve = (text, opts = {}) => req('/api/resolve', { method: 'POST', body: resolveBody(text), ...opts });
+const modelCalls = () => calls.filter((c) => c.url.includes('openrouter.ai'));
+const searchCalls = () => calls.filter((c) => c.url.includes('/onchain/search/pools'));
+
+function modelSays(reply) {
+  return new Response(JSON.stringify({ choices: [{ message: { content: typeof reply === 'string' ? reply : JSON.stringify(reply) } }] }), { status: 200 });
+}
+const candidate = (over) => ({ symbol: '', name: '', chain: null, address: null, confidence: 'high', evidence: 'x', ...over });
+
+// A fake search answer. Each pool: [network, base address, base symbol, reserve, quote symbol].
+function searchSays(pools) {
+  const included = new Map();
+  const data = pools.map(([network, address, symbol, reserve, quote = 'SOL'], i) => {
+    const base = `${network}_${address}`;
+    const quoteId = `${network}_quote${quote}`;
+    included.set(base, { id: base, type: 'token', attributes: { address, symbol, name: `${symbol} coin` } });
+    included.set(quoteId, { id: quoteId, type: 'token', attributes: { address: `quote${quote}`, symbol: quote, name: quote } });
+    return {
+      id: `${network}_pool${i}`,
+      type: 'pool',
+      attributes: { name: `${symbol} / ${quote}`, reserve_in_usd: String(reserve) },
+      relationships: { base_token: { data: { id: base, type: 'token' } }, quote_token: { data: { id: quoteId, type: 'token' } } },
+    };
+  });
+  return new Response(JSON.stringify({ data, included: [...included.values()] }), { status: 200 });
+}
+
+// Each resolve test starts with empty caches, counters and call list.
+function fresh() {
+  _reset();
+  calls = [];
+  router = null;
+  nextResponse = null;
+}
+
+// Plays the model and CoinGecko for one test.
+function play(reply, pools) {
+  router = (url) => (url.includes('openrouter.ai') ? modelSays(reply) : searchSays(pools || []));
+}
+
+test('resolve: needs both keys, POST only, and a small JSON body with text', async () => {
+  fresh();
+  delete process.env.OPENROUTER_API_KEY;
+  assert.equal((await resolve('$WIF')).statusCode, 503);
+  process.env.OPENROUTER_API_KEY = 'test-openrouter-value';
+  assert.equal((await req('/api/resolve')).statusCode, 405);
+  for (const body of ['', '{not json', '[]', JSON.stringify({ text: 5 }), JSON.stringify({ text: '   ' }), JSON.stringify({ text: 'x'.repeat(4097) })]) {
+    const r = await req('/api/resolve', { method: 'POST', body });
+    assert.equal(r.statusCode, 400, body.slice(0, 20));
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('resolve: one model call, with a strict JSON schema, and the key never comes back', async () => {
+  fresh();
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF' })] }, [['solana', WIF, 'WIF', 1000]]);
+  const r = await resolve('aping $WIF today ' + 'z'.repeat(3000));
+  assert.equal(r.statusCode, 200);
+  assert.equal(modelCalls().length, 1);
+  const sent = JSON.parse(modelCalls()[0].options.body);
+  assert.equal(sent.temperature, 0);
+  assert.equal(sent.max_tokens, 300);
+  assert.equal(sent.response_format.type, 'json_schema');
+  assert.equal(sent.response_format.json_schema.strict, true);
+  assert.equal(sent.response_format.json_schema.schema.additionalProperties, false);
+  assert.deepEqual(sent.response_format.json_schema.schema.properties.tokens.items.required, ['symbol', 'name', 'chain', 'address', 'confidence', 'evidence']);
+  assert.deepEqual(sent.provider, { require_parameters: true });
+  // The text is cut to 2000 characters before it goes anywhere.
+  assert.ok(sent.messages[1].content.length < 2100);
+  assert.equal(modelCalls()[0].options.headers.Authorization, 'Bearer test-openrouter-value');
+  assert.ok(!r.body.includes('test-openrouter-value') && !r.body.includes('test-coingecko-value'));
+  const body = JSON.parse(r.body);
+  assert.equal(body.status, 'resolved');
+  assert.deepEqual(body.token, { network: 'solana', address: WIF, symbol: 'WIF', name: 'WIF coin', liquidity_usd: 1000, confidence: 'high' });
+  assert.equal(body.reason, null);
+});
+
+test('resolve: an address that is not in the text is dropped and never looked up', async () => {
+  fresh();
+  // The model made the address up.
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'BONK', address: BONK })] }, [['solana', BONK, 'BONK', 5000]]);
+  let body = JSON.parse((await resolve('BONK is flying')).body);
+  assert.deepEqual(body, { status: 'none', token: null, candidates: [], reason: 'no_token' });
+  assert.equal(searchCalls().length, 0);
+
+  // The model "corrected" one character of an address that is in the text.
+  const typo = BONK.slice(0, -1) + '4';
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'BONK', address: BONK })] }, [['solana', BONK, 'BONK', 5000]]);
+  body = JSON.parse((await resolve(`buy ${typo} now`)).body);
+  assert.equal(body.status, 'none');
+  assert.equal(searchCalls().length, 0);
+
+  // In the text, but not the shape of an address.
+  play({ post_about_a_token: true, tokens: [candidate({ address: 'notanaddress' })] });
+  body = JSON.parse((await resolve('notanaddress is the one')).body);
+  assert.equal(body.status, 'none');
+  assert.equal(searchCalls().length, 0);
+
+  // A symbol the text never mentions is the model's guess. Also dropped.
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF' })] }, [['solana', WIF, 'WIF', 1000]]);
+  body = JSON.parse((await resolve('that dog with the hat is going places')).body);
+  assert.equal(body.status, 'none');
+  assert.equal(searchCalls().length, 0);
+});
+
+test('resolve: an address copied from the text must also be a token on CoinGecko', async () => {
+  fresh();
+  // A text this long with an address would normally be handled in the app. The proxy still checks it.
+  play({ post_about_a_token: true, tokens: [candidate({ address: PEPE })] }, [['eth', PEPE.toLowerCase(), 'PEPE', 900], ['base', PEPE.toLowerCase(), 'PEPE', 40]]);
+  let body = JSON.parse((await resolve(`ca: ${PEPE}`)).body);
+  // The same address is a token on two networks, so the person picks.
+  assert.equal(body.status, 'choose');
+  assert.deepEqual(body.candidates.map((c) => c.network), ['eth', 'base']);
+  assert.ok(searchCalls()[0].url.includes(`query=${PEPE}`));
+  assert.ok(!searchCalls()[0].url.includes('network='));
+
+  // CoinGecko knows no token at that address.
+  play({ post_about_a_token: true, tokens: [candidate({ address: BONK })] }, [['solana', WIF, 'BONK', 900]]);
+  body = JSON.parse((await resolve(`look ${BONK}`)).body);
+  assert.deepEqual(body, { status: 'none', token: null, candidates: [], reason: 'no_token' });
+  assert.ok(searchCalls().at(-1).url.includes('network=solana'));
+});
+
+test('resolve: a symbol is matched exactly and ranked by the money in its pools', async () => {
+  fresh();
+  const A = 'A'.repeat(43) + '1';
+  const B = 'B'.repeat(43) + '1';
+  const C = 'C'.repeat(43) + '1';
+  const D = 'D'.repeat(43) + '1';
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: '$wif' })] }, [
+    ['solana', A, 'WIF', 100],
+    ['solana', D, 'WIFE', 99999], // a near name: not a match
+    ['solana', B, 'wif', 500],
+    ['solana', A, 'WIF', 50],
+    ['base', C, 'WIF', 10],
+    ['solana', 'E'.repeat(44), 'WIF', 5],
+    ['solana', 'F'.repeat(44), 'SOL', 77777, 'WIF'], // WIF is only the other side of this pool
+  ]);
+  const r = await resolve('$WIF is the play');
+  const body = JSON.parse(r.body);
+  assert.equal(body.status, 'choose');
+  assert.equal(body.token, null);
+  assert.deepEqual(body.candidates.map((c) => [c.address, c.liquidity_usd]), [[B, 500], [A, 150], [C, 10]]);
+  assert.ok(searchCalls()[0].url.includes('query=wif'));
+
+  // The model named the chain, so only that chain is searched.
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF', chain: 'Solana' })] }, [['solana', A, 'WIF', 100]]);
+  assert.equal(JSON.parse((await resolve('WIF on solana!')).body).status, 'resolved');
+  assert.ok(searchCalls().at(-1).url.includes('network=solana'));
+
+  // One match, but the model was not sure: the person is asked, nothing is checked for them.
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF', confidence: 'medium' })] }, [['solana', A, 'WIF', 100]]);
+  const unsure = JSON.parse((await resolve('maybe WIF?')).body);
+  assert.equal(unsure.status, 'choose');
+  assert.equal(unsure.token, null);
+
+  // Two tokens in one post: the most liquid match of each, in the model's order.
+  router = (url) => {
+    if (url.includes('openrouter.ai')) return modelSays({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF' }), candidate({ symbol: 'BONK' })] });
+    return url.includes('query=BONK') ? searchSays([['solana', BONK, 'BONK', 9]]) : searchSays([['solana', A, 'WIF', 1], ['solana', B, 'WIF', 2]]);
+  };
+  const two = JSON.parse((await resolve('WIF or BONK')).body);
+  assert.equal(two.status, 'choose');
+  assert.deepEqual(two.candidates.map((c) => c.address), [B, BONK]);
+});
+
+test('resolve: a post that is only a link is link_only and asks nobody', async () => {
+  fresh();
+  for (const text of ['https://x.com/someone/status/1234567890?s=20', '  https://t.co/abc123 \n', 'https://x.com/a/status/1 https://t.co/x']) {
+    const r = await resolve(text);
+    assert.deepEqual(JSON.parse(r.body), { status: 'none', token: null, candidates: [], reason: 'link_only' });
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('resolve: no token in the post', async () => {
+  fresh();
+  play({ post_about_a_token: false, tokens: [] });
+  assert.equal(JSON.parse((await resolve('good morning everyone')).body).reason, 'no_token');
+  // Says it is about a token but names none on CoinGecko.
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'ZZZ' })] }, []);
+  assert.equal(JSON.parse((await resolve('ZZZ soon')).body).reason, 'no_token');
+});
+
+test('resolve: a model error becomes model_unavailable, with nothing passed on and nothing cached', async () => {
+  fresh();
+  const text = 'is $WIF any good';
+  router = (url) => (url.includes('openrouter.ai') ? new Response('{"error":"secret upstream detail"}', { status: 500 }) : searchSays([]));
+  let r = await resolve(text);
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(JSON.parse(r.body), { status: 'none', token: null, candidates: [], reason: 'model_unavailable' });
+  assert.ok(!r.body.includes('secret'));
+
+  router = () => {
+    throw new Error('network down with secret detail');
+  };
+  r = await resolve(text);
+  assert.deepEqual(JSON.parse(r.body).reason, 'model_unavailable');
+  assert.ok(!r.body.includes('secret'));
+
+  // Replies that are not the schema: free text, a wrong type, an unknown confidence.
+  for (const reply of ['Sure! The token is WIF.', { post_about_a_token: 'yes', tokens: [] }, { post_about_a_token: true, tokens: [candidate({ symbol: 'WIF', confidence: 'certain' })] }]) {
+    play(reply, [['solana', WIF, 'WIF', 1]]);
+    assert.equal(JSON.parse((await resolve(text)).body).reason, 'model_unavailable');
+    assert.equal(searchCalls().length, 0);
+    calls = [];
+  }
+
+  // None of those were cached: a good reply now is used.
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF' })] }, [['solana', WIF, 'WIF', 1]]);
+  r = await resolve(text);
+  assert.equal(r.headers['x-sniff-cache'], 'miss');
+  assert.equal(JSON.parse(r.body).status, 'resolved');
+});
+
+test('resolve: the same text is answered from the cache for 10 minutes', async () => {
+  fresh();
+  play({ post_about_a_token: true, tokens: [candidate({ symbol: 'WIF' })] }, [['solana', WIF, 'WIF', 1]]);
+  const first = await resolve('WIF  to the moon');
+  assert.equal(first.headers['x-sniff-cache'], 'miss');
+  // Same words with different spacing and capitals.
+  const again = await resolve('  wif to the\nMOON ');
+  assert.equal(again.headers['x-sniff-cache'], 'hit');
+  assert.equal(again.body, first.body);
+  assert.equal(modelCalls().length, 1);
+  assert.equal(searchCalls().length, 1);
+});
+
+test('resolve has its own limit per IP and a shared one', async () => {
+  fresh();
+  play({ post_about_a_token: false, tokens: [] });
+  const ip = '10.9.9.9';
+  for (let i = 0; i < 6; i++) assert.equal((await resolve(`post number ${i}`, { ip })).statusCode, 200);
+  const blocked = await resolve('post number 7', { ip });
+  assert.equal(blocked.statusCode, 429);
+  assert.ok(Number(blocked.headers['Retry-After']) >= 1);
+  assert.equal(modelCalls().length, 6);
+
+  // Cached answers and link-only posts do not use the shared budget. Fresh ones do.
+  _reset();
+  calls = [];
+  for (let i = 0; i < 60; i++) assert.equal((await resolve(`fresh post ${i}`)).statusCode, 200);
+  assert.equal((await resolve('fresh post 0')).headers['x-sniff-cache'], 'hit');
+  assert.equal((await resolve('https://x.com/a/status/1')).statusCode, 200);
+  assert.equal((await resolve('one post too many')).statusCode, 429);
+  assert.equal(modelCalls().length, 60);
+  delete process.env.OPENROUTER_API_KEY;
+  fresh();
 });
 
 let failed = 0;
