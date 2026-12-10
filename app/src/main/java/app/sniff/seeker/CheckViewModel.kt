@@ -15,7 +15,6 @@ import app.sniff.seeker.check.CheckProblem
 import app.sniff.seeker.check.Explainer
 import app.sniff.seeker.check.HttpProxyClient
 import app.sniff.seeker.check.NetworkHit
-import app.sniff.seeker.check.Networks
 import app.sniff.seeker.check.TokenChecker
 import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Verdict
@@ -101,10 +100,9 @@ class CheckViewModel : ViewModel() {
             val sentence = explainer.explain(report)
             _state.update { if (it.report === report) it.copy(sentence = sentence) else it }
         }
-        // The suggestions are Solana tokens, so they are only offered next to a Solana token.
-        if (report.verdict != Verdict.SAFE && report.facts.network == Networks.SOLANA) {
+        if (report.verdict != Verdict.SAFE) {
             launch {
-                val found = alternatives.find(exclude = report.facts.address)
+                val found = alternatives.find(exclude = report.facts.address, network = report.facts.network)
                 _state.update { if (it.report === report) it.copy(alternatives = found) else it }
             }
         }

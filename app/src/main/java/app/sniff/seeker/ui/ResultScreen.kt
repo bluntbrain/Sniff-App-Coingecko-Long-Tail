@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import app.sniff.seeker.R
 import app.sniff.seeker.check.Alternative
 import app.sniff.seeker.check.Alternatives
+import app.sniff.seeker.check.Coverage
 import app.sniff.seeker.check.DipCheck
+import app.sniff.seeker.check.Networks
 import app.sniff.seeker.check.DipLevel
 import app.sniff.seeker.check.Reason
 import app.sniff.seeker.check.ReasonTone
@@ -127,7 +129,10 @@ fun ResultScreen(
                     .shake(report.verdict == Verdict.DANGER),
                 fill = washColor(from = colors.surface, to = look.fill),
             ) {
-                Chip(text = "Sniff verdict", fill = colors.surface, textColor = look.accent)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Chip(text = "Sniff verdict", fill = colors.surface, textColor = look.accent)
+                    Chip(text = Networks.name(facts.network), fill = colors.surface2, textColor = colors.text)
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = look.title,
@@ -152,10 +157,13 @@ fun ResultScreen(
                     color = colors.text,
                 )
                 Text(
-                    text = WalletMessages.shortAddress(facts.address, edge = 6),
+                    text = "${WalletMessages.shortAddress(facts.address, edge = 6)} on ${Networks.name(facts.network)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                 )
+                Spacer(Modifier.height(10.dp))
+                // Says which checks ran, so the verdict never reads as covering more than it did.
+                Text(Coverage.summary(report), style = MaterialTheme.typography.bodySmall, color = colors.muted)
             }
 
             StickerCard(modifier = Modifier.appear(1)) {
@@ -180,7 +188,7 @@ fun ResultScreen(
             Box(Modifier.appear(3)) { HoldersCard(facts) }
 
             if (alternatives.isNotEmpty() && report.verdict != Verdict.SAFE) {
-                Box(Modifier.appear(4)) { AlternativesCard(alternatives, onPickAlternative) }
+                Box(Modifier.appear(4)) { AlternativesCard(alternatives, Networks.name(facts.network), onPickAlternative) }
             }
 
             Text(
@@ -218,7 +226,8 @@ private fun DipCard(facts: TokenFacts) {
         Chip(text = dip.title, fill = fill, textColor = textColor)
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            dip.lines.forEach {
+            // With nothing to read, say why in plain words. Otherwise the lines from the numbers.
+            (Coverage.dipGap(facts)?.let(::listOf) ?: dip.lines).forEach {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.text)
             }
         }
@@ -245,12 +254,10 @@ private fun HoldersCard(facts: TokenFacts) {
         )
         Spacer(Modifier.height(10.dp))
         val top10 = facts.top10HolderPct
-        if (top10 == null && facts.topHolders.isEmpty()) {
-            Text(
-                "Holder data isn't available for this token.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.muted,
-            )
+        Coverage.holdersGap(facts)?.let { gap ->
+            Text(gap, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+            Spacer(Modifier.height(6.dp))
+            Text(Coverage.HOLDERS_NOT_CHECKED, style = MaterialTheme.typography.bodySmall, color = colors.muted)
             return@StickerCard
         }
         if (top10 != null) {
@@ -311,7 +318,7 @@ private fun HoldersCard(facts: TokenFacts) {
 }
 
 @Composable
-private fun AlternativesCard(alternatives: List<Alternative>, onPick: (String) -> Unit) {
+private fun AlternativesCard(alternatives: List<Alternative>, chain: String, onPick: (String) -> Unit) {
     val colors = Biscuit.colors
     val haptic = rememberHaptic()
     StickerCard {
@@ -323,7 +330,7 @@ private fun AlternativesCard(alternatives: List<Alternative>, onPick: (String) -
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "Trending on Solana now, with bigger and older pools. Tap one to sniff it.",
+            "Trending on $chain now, with bigger and older pools. Tap one to sniff it.",
             style = MaterialTheme.typography.bodyMedium,
             color = colors.muted,
         )

@@ -25,6 +25,9 @@ data class Alternative(
 object Alternatives {
     const val MAX = 3
     const val TRENDING_PATH = "/api/onchain/networks/solana/trending_pools"
+
+    /** Trending pools on one network. */
+    fun trendingPath(network: String): String = "/api/onchain/networks/$network/trending_pools"
     const val MEGAFILTER_PATH = "/api/onchain/pools/megafilter"
 
     /**
@@ -46,10 +49,11 @@ object Alternatives {
         "sort" to "h24_trending",
     )
 
-    fun pick(body: String, exclude: String, now: Instant): List<Alternative> =
-        TokenParser.parsePoolList(body)
+    fun pick(body: String, exclude: String, now: Instant, network: String = Networks.SOLANA): List<Alternative> =
+        TokenParser.parsePoolList(body, network)
             .asSequence()
-            .filter { it.baseAddress != exclude && SolanaAddress.isValid(it.baseAddress) }
+            .filter { !it.baseAddress.equals(exclude, ignoreCase = true) }
+            .filter { if (network == Networks.SOLANA) SolanaAddress.isValid(it.baseAddress) else ChainDetector.detect(it.baseAddress) != AddressKind.Invalid }
             .filter { passesRules(it, now) }
             .mapNotNull { pool ->
                 Alternative(
@@ -88,14 +92,17 @@ class AlternativesFinder(
     private val now: () -> Instant = Instant::now,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    suspend fun find(exclude: String): List<Alternative> = withContext(io) {
-        fetch(Alternatives.MEGAFILTER_PATH, Alternatives.MEGAFILTER_QUERY, exclude)
-            .ifEmpty { fetch(Alternatives.TRENDING_PATH, emptyMap(), exclude) }
+    /** Suggestions come from the same network as the token that was checked. */
+    suspend fun find(exclude: String, network: String = Networks.SOLANA): List<Alternative> = withContext(io) {
+        // On Solana the request is exactly what it always was. Elsewhere it names the network.
+        val megaQuery = if (network == Networks.SOLANA) Alternatives.MEGAFILTER_QUERY else Alternatives.MEGAFILTER_QUERY + ("networks" to network)
+        fetch(Alternatives.MEGAFILTER_PATH, megaQuery, exclude, network)
+            .ifEmpty { fetch(Alternatives.trendingPath(network), emptyMap(), exclude, network) }
     }
 
-    private fun fetch(path: String, query: Map<String, String>, exclude: String): List<Alternative> = try {
+    private fun fetch(path: String, query: Map<String, String>, exclude: String, network: String): List<Alternative> = try {
         val response = client.get(path, query)
-        if (response.status == 200) Alternatives.pick(response.body, exclude, now()) else emptyList()
+        if (response.status == 200) Alternatives.pick(response.body, exclude, now(), network) else emptyList()
     } catch (e: IOException) {
         emptyList()
     }

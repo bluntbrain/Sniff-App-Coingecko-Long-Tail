@@ -146,7 +146,8 @@ class MainActivity : ComponentActivity() {
                                 report = report,
                                 alternatives = check.alternatives,
                                 sentence = check.sentence,
-                                onPickAlternative = checkViewModel::checkAddress,
+                                // A suggestion is on the same chain as the token it sits under.
+                                onPickAlternative = { address -> checkViewModel.checkOn(report.facts.network, address) },
                                 onBack = { checkViewModel.closeReport() },
                                 onOpenAttribution = ::openCoinGecko,
                                 modifier = screen,

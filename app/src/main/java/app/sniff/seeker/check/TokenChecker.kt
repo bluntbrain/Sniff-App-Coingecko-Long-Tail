@@ -63,9 +63,11 @@ class TokenChecker(
         if (!valid || !NETWORK_ID.matches(network)) return CheckOutcome.Failed(CheckMessages.badAddress())
 
         val base = "/api/onchain/networks/$network/tokens/$address"
+        // The holder list is only asked for where CoinGecko has one for the network.
+        val askHolders = Coverage.of(network).holders
         val fetched = coroutineScope {
             listOf("$base/info", base, "$base/pools", "$base/top_holders")
-                .map { path -> async { fetch(path) } }
+                .map { path -> async { if (path.endsWith("/top_holders") && !askHolders) Fetched(NOT_ASKED, null) else fetch(path) } }
                 .map { it.await() }
         }
         val (info, token, pools, holders) = fetched
@@ -109,6 +111,8 @@ class TokenChecker(
     }
 
     private companion object {
+        /** Stands for "this call was skipped". Never a real status. */
+        const val NOT_ASKED = -1
         val NETWORK_ID = Regex("^[a-z0-9][a-z0-9_-]{0,49}$")
     }
 }

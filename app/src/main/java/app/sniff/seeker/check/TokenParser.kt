@@ -134,8 +134,8 @@ object TokenParser {
         val priceChange24hPct: Double?,
     )
 
-    /** Reads any list of pools. Pools without a Solana base token are skipped. */
-    fun parsePoolList(body: String): List<PoolItem> {
+    /** Reads any list of pools. Pools whose base token is not on [network] are skipped. */
+    fun parsePoolList(body: String, network: String = Networks.SOLANA): List<PoolItem> {
         val data: JSONArray = try {
             JSONObject(body).optJSONArray("data") ?: return emptyList()
         } catch (e: JSONException) {
@@ -143,7 +143,7 @@ object TokenParser {
         }
         return (0 until data.length()).mapNotNull { i ->
             val pool = data.optJSONObject(i) ?: return@mapNotNull null
-            val base = baseTokenId(pool)?.takeIf { it.startsWith("solana_") }?.removePrefix("solana_")
+            val base = baseTokenId(pool)?.takeIf { it.startsWith("${network}_") }?.removePrefix("${network}_")
                 ?: return@mapNotNull null
             val attrs = pool.optJSONObject("attributes") ?: return@mapNotNull null
             PoolItem(
