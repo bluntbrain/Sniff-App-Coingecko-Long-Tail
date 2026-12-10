@@ -62,6 +62,27 @@ def stop_recording():
     time.sleep(3)
 
 
+def on_entry_screen(timeout):
+    """True once the entry screen is up. "Try an example" is only on that screen."""
+    return wait_for(timeout, contains="Try an example") is not None
+
+
+def back_to_entry(tries=3):
+    """Leaves a screen with the system back key, the way a person would, and checks it worked.
+
+    An on-screen Back control can be scrolled out of view, so a tap on it can miss. The
+    back key cannot. If the app is still on the old screen a few seconds later, the key is
+    pressed again. It is never pressed once the entry screen is up, so it cannot close the app.
+    """
+    for attempt in range(1, tries + 1):
+        shell("input keyevent 4")
+        # Two looks a few seconds apart, so a slow emulator is not mistaken for a missed key.
+        if on_entry_screen(4) or on_entry_screen(4):
+            return True
+        log(f"back key, try {attempt}: not on the entry screen yet. On screen: " + " | ".join(texts())[:200])
+    return on_entry_screen(5)
+
+
 def setup():
     """Everything nobody needs to watch. Not recorded."""
     shell(f"locksettings set-pin {drive.PIN}")
@@ -120,8 +141,7 @@ def demo():
     step("result: Data by CoinGecko API on screen", found)
     shot("demo-result-attribution")
     pause(3)
-    step("back to the entry screen", tap(text="Check another token"))
-    step("entry screen shows again", wait_for(20, text="Token address") is not None)
+    step("back to the entry screen", back_to_entry())
     pause(1)
 
     # 4. Explore, with the chain filter.
@@ -138,8 +158,7 @@ def demo():
     pause(2)
     shell("input swipe 540 900 540 1700 400")
     pause(1)
-    step("leave Explore", tap(text="Back", scroll=False))
-    step("entry screen after Explore", wait_for(20, text="Token address") is not None)
+    step("leave Explore", back_to_entry())
     pause(1)
 
     # 5. Wallet: connect, then sign the sign-in message, in the mock wallet.
