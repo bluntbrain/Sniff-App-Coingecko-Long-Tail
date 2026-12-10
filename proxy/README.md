@@ -31,24 +31,28 @@ Never put real values in code, in this repo or in the app.
 ## Routes
 
 All are `GET` and forward to `https://pro-api.coingecko.com/api/v3`. Anything else is a 404.
+`{network}` is a CoinGecko network id such as `solana`, `eth`, `base` or `bsc`.
 
 | Route | Cache |
 | --- | --- |
 | `/api/ping` returns `{"ok":true}` | none |
-| `/api/onchain/networks/solana/tokens/{address}` | 60s |
-| `/api/onchain/networks/solana/tokens/{address}/info` | 60s |
-| `/api/onchain/networks/solana/tokens/{address}/pools` | 60s |
-| `/api/onchain/networks/solana/tokens/{address}/top_holders` | 60s |
-| `/api/onchain/networks/solana/pools/{pool}` | 60s |
-| `/api/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | 1 hour |
-| `/api/onchain/networks/solana/pools/{pool}/trades` | 60s |
-| `/api/onchain/networks/solana/trending_pools` | 60s |
-| `/api/onchain/search/pools` (always searches Solana) | 60s |
-| `/api/onchain/pools/megafilter` (always Solana) | 60s |
+| `/api/networks` returns `{"data":[{"id":"eth","name":"Ethereum"}, ...]}` | 1 hour |
+| `/api/onchain/networks/{network}/tokens/{address}` | 60s |
+| `/api/onchain/networks/{network}/tokens/{address}/info` | 60s |
+| `/api/onchain/networks/{network}/tokens/{address}/pools` | 60s |
+| `/api/onchain/networks/{network}/tokens/{address}/top_holders` | 60s |
+| `/api/onchain/networks/{network}/pools/{pool}` | 60s |
+| `/api/onchain/networks/{network}/pools/{pool}/ohlcv/{timeframe}` | 1 hour |
+| `/api/onchain/networks/{network}/pools/{pool}/trades` | 60s |
+| `/api/onchain/networks/{network}/trending_pools` | 60s |
+| `/api/onchain/search/pools` (`network=` one id, default `solana`, or `all` for every network) | 60s |
+| `/api/onchain/pools/megafilter` (`networks=` ids with commas, default `solana`) | 60s |
 
-- `{address}` and `{pool}` must be base58, 32 to 44 characters.
+- `{network}` must be on CoinGecko's own list (`/onchain/networks`), which the function fetches and keeps for an hour. An unknown network is a 400 and is never sent upstream. `solana` is always allowed and never needs the list, so the Solana routes work exactly as before.
+- On `solana`, `{address}` and `{pool}` must be base58, 32 to 44 characters. On other networks they must be 2 to 200 letters, digits, `_`, `.`, `:` or `-`, with no slashes.
 - `{timeframe}` must be `day`, `hour` or `minute`.
 - Only a short allow-list of query params is forwarded per route. The rest are dropped.
+- The memory cache is keyed by the full upstream path and query, so each network has its own entries.
 
 ### POST /api/explain (optional)
 

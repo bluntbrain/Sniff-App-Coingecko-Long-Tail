@@ -9,14 +9,30 @@ process.env.COINGECKO_API_KEY = 'test-coingecko-value';
 delete process.env.OPENROUTER_API_KEY;
 delete process.env.APP_SHARED_SECRET;
 
-const { handler, _reset } = require('./netlify/functions/api.js');
+const { handler, _reset, _parseNetworks } = require('./netlify/functions/api.js');
 
 const ADDR = 'So11111111111111111111111111111111111111112';
 const POOL = '58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2';
 
+// What the fake CoinGecko says its networks are. Tests can change it or make it fail.
+const NETWORKS = {
+  data: [
+    { id: 'eth', type: 'network', attributes: { name: 'Ethereum', coingecko_asset_platform_id: 'ethereum' } },
+    { id: 'bsc', type: 'network', attributes: { name: 'BNB Chain', coingecko_asset_platform_id: 'binance-smart-chain' } },
+    { id: 'solana', type: 'network', attributes: { name: 'Solana', coingecko_asset_platform_id: 'solana' } },
+    { id: 'sui-network', type: 'network', attributes: { name: 'Sui Network', coingecko_asset_platform_id: 'sui' } },
+  ],
+};
+let networksStatus = 200;
+let networkCalls = 0;
+
 let calls = [];
 let nextResponse = null;
 globalThis.fetch = async (url, options) => {
+  if (String(url).includes('/onchain/networks?page=')) {
+    networkCalls++;
+    return new Response(JSON.stringify(NETWORKS), { status: networksStatus });
+  }
   calls.push({ url: String(url), options });
   if (nextResponse) return nextResponse;
   return new Response(JSON.stringify({ data: { id: 'fake' } }), { status: 200 });
@@ -80,7 +96,10 @@ test('anything off the allow-list is 404 and never reaches upstream', async () =
     '/api/coins/markets',
     '/api/simple/price',
     '/api/key',
-    '/api/onchain/networks/eth/tokens/' + ADDR,
+    '/api/onchain/networks',
+    '/api/onchain/networks/eth',
+    '/api/onchain/networks/eth/tokens',
+    '/api/onchain/networks/eth/dexes',
     '/api/onchain/networks/solana/tokens/' + ADDR + '/info/extra',
     '/api/onchain/networks/solana/pools/' + POOL + '/../../../key',
     '/api/',
@@ -120,11 +139,11 @@ test('only allow-listed query params are forwarded', async () => {
   assert.equal(calls.length, 0);
 
   calls = [];
-  await req('/api/onchain/search/pools', { query: { query: 'bonk', network: 'eth' } });
+  await req('/api/onchain/search/pools', { query: { query: 'bonk' } });
   assert.equal(new URL(calls[0].url).searchParams.get('network'), 'solana');
 
   calls = [];
-  await req('/api/onchain/pools/megafilter', { query: { networks: 'eth', reserve_in_usd_min: '50000', nope: '1' } });
+  await req('/api/onchain/pools/megafilter', { query: { reserve_in_usd_min: '50000', nope: '1' } });
   const mega = new URL(calls[0].url);
   assert.equal(mega.searchParams.get('networks'), 'solana');
   assert.equal(mega.searchParams.get('reserve_in_usd_min'), '50000');
@@ -288,6 +307,109 @@ test('oversized paths, queries and bad addresses are refused before any upstream
   assert.equal((await req('/api/onchain/pools/megafilter', { query: fat })).statusCode, 400);
   assert.equal(calls.length, 1);
   assert.equal((await req(`/api/onchain/networks/solana/tokens/${ADDR}/info`, { method: 'GET', body: '{}' })).statusCode, 400);
+});
+
+const EVM = '0xdac17f958d2ee523a2206206994597c13d831ec7';
+
+test('networks: the allowlist is parsed from CoinGecko and served at /api/networks', async () => {
+  _reset();
+  networkCalls = 0;
+  const r = await req('/api/networks');
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(JSON.parse(r.body).data, [
+    { id: 'eth', name: 'Ethereum' },
+    { id: 'bsc', name: 'BNB Chain' },
+    { id: 'solana', name: 'Solana' },
+    { id: 'sui-network', name: 'Sui Network' },
+  ]);
+  assert.equal(r.headers['Cache-Control'], 'public, max-age=3600, s-maxage=3600');
+  // Kept for an hour: a second call does not ask CoinGecko again.
+  await req('/api/networks');
+  assert.equal(networkCalls, 1);
+
+  // Parsing drops anything that is not a plain network id, and survives junk.
+  assert.deepEqual(
+    _parseNetworks(JSON.stringify({ data: [{ id: 'base', attributes: { name: ' Base ' } }, { id: '../x' }, { id: 'UPPER' }, null, { id: 'ton' }] })),
+    [{ id: 'base', name: 'Base' }, { id: 'ton', name: 'ton' }],
+  );
+  assert.equal(_parseNetworks('not json'), null);
+  assert.equal(_parseNetworks('{"data":{}}'), null);
+});
+
+test('networks: a listed network is forwarded, an unknown one is a 400 and never reaches upstream', async () => {
+  _reset();
+  calls = [];
+  const ok = await req(`/api/onchain/networks/eth/tokens/${EVM}/info`);
+  assert.equal(ok.statusCode, 200);
+  assert.equal(calls[0].url, `https://pro-api.coingecko.com/api/v3/onchain/networks/eth/tokens/${EVM}/info`);
+  assert.equal((await req(`/api/onchain/networks/eth/tokens/${EVM}/top_holders`)).statusCode, 200);
+  assert.equal((await req(`/api/onchain/networks/bsc/trending_pools`)).statusCode, 200);
+
+  calls = [];
+  for (const bad of ['notachain', 'ETH', 'eth%2F..', '..', 'a'.repeat(60)]) {
+    const r = await req(`/api/onchain/networks/${bad}/tokens/${EVM}/info`);
+    assert.equal(r.statusCode, 400, bad);
+    assert.equal(JSON.parse(r.body).error, 'invalid_network', bad);
+  }
+  // An address can never smuggle in a path or a query.
+  for (const bad of ['..', 'a/b', 'x?y=1', '%2e%2e%2fkey', 'a'.repeat(201)]) {
+    const r = await req(`/api/onchain/networks/eth/tokens/${bad}/info`);
+    assert.ok(r.statusCode === 400 || r.statusCode === 404, bad);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('networks: Solana behaves as before and never needs the list', async () => {
+  _reset();
+  calls = [];
+  networkCalls = 0;
+  networksStatus = 500;
+  const r = await req(`/api/onchain/networks/solana/tokens/${ADDR}/info`);
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls[0].url, `https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/${ADDR}/info`);
+  // Solana still insists on a Solana-shaped address.
+  assert.equal((await req(`/api/onchain/networks/solana/tokens/${EVM}/info`)).statusCode, 400);
+  assert.equal(networkCalls, 0);
+  // With the list unavailable, other networks are refused, not waved through.
+  const other = await req(`/api/onchain/networks/eth/tokens/${EVM}/info`);
+  assert.equal(other.statusCode, 503);
+  assert.equal(JSON.parse(other.body).error, 'networks_unavailable');
+  assert.equal((await req('/api/networks')).statusCode, 503);
+  networksStatus = 200;
+});
+
+test('networks: search and megafilter take a network, default to Solana, and search can look everywhere', async () => {
+  _reset();
+  const param = async (path, query, name) => {
+    calls = [];
+    const r = await req(path, { query });
+    return { status: r.statusCode, value: calls.length ? new URL(calls[0].url).searchParams.get(name) : undefined };
+  };
+  assert.deepEqual(await param('/api/onchain/search/pools', { query: 'x' }, 'network'), { status: 200, value: 'solana' });
+  assert.deepEqual(await param('/api/onchain/search/pools', { query: 'x', network: 'eth' }, 'network'), { status: 200, value: 'eth' });
+  assert.deepEqual(await param('/api/onchain/search/pools', { query: EVM, network: 'all' }, 'network'), { status: 200, value: null });
+  assert.deepEqual(await param('/api/onchain/search/pools', { query: 'x', network: 'nope' }, 'network'), { status: 400, value: undefined });
+  assert.deepEqual(await param('/api/onchain/pools/megafilter', {}, 'networks'), { status: 200, value: 'solana' });
+  assert.deepEqual(await param('/api/onchain/pools/megafilter', { networks: 'eth,bsc' }, 'networks'), { status: 200, value: 'eth,bsc' });
+  assert.deepEqual(await param('/api/onchain/pools/megafilter', { networks: 'eth,nope' }, 'networks'), { status: 400, value: undefined });
+  assert.deepEqual(await param('/api/onchain/pools/megafilter', { networks: 'all' }, 'networks'), { status: 400, value: undefined });
+});
+
+test('networks: the memory cache is kept per network', async () => {
+  _reset();
+  calls = [];
+  const a = await req('/api/onchain/networks/eth/trending_pools');
+  const b = await req('/api/onchain/networks/bsc/trending_pools');
+  const c = await req('/api/onchain/networks/eth/trending_pools');
+  assert.equal(a.headers['x-sniff-cache'], 'miss');
+  assert.equal(b.headers['x-sniff-cache'], 'miss');
+  assert.equal(c.headers['x-sniff-cache'], 'hit');
+  assert.equal(calls.length, 2);
+  calls = [];
+  await req('/api/onchain/search/pools', { query: { query: 'x' } });
+  await req('/api/onchain/search/pools', { query: { query: 'x', network: 'eth' } });
+  await req('/api/onchain/search/pools', { query: { query: 'x', network: 'all' } });
+  assert.equal(calls.length, 3);
 });
 
 let failed = 0;

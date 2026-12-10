@@ -28,27 +28,38 @@ const MAX_RATE_ENTRIES = 5000;
 
 const TTL_TOKEN = 60; // seconds
 const TTL_OHLCV = 3600;
+const TTL_NETWORKS = 3600; // how long CoinGecko's list of networks is kept
+const NETWORK_PAGES_MAX = 6; // the list is paged, 100 a page
+const NETWORK_RETRY_MS = 60 * 1000; // after a failed fetch, wait before asking again
 
+const DEFAULT_NETWORK = 'solana';
+const ALL_NETWORKS = 'all'; // for search only: look on every network
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+// Shape of a network id such as "eth", "polygon_pos" or "sui-network". The id must also be on CoinGecko's list.
+const NETWORK_ID = /^[a-z0-9][a-z0-9_-]{0,49}$/;
+// Token and pool addresses on other networks: hex, base58, base64url, and "0x2::sui::SUI" style names.
+// No slashes, so an address can never add a path segment.
+const ANY_ADDRESS = /^[A-Za-z0-9][A-Za-z0-9_.:\-]{1,199}$/;
 const TIMEFRAMES = ['day', 'hour', 'minute'];
 const SAFE_VALUE = /^[A-Za-z0-9_.,:\-]{1,100}$/;
 
-const SOL = '/onchain/networks/solana';
+const NET = '/onchain/networks/:network';
 
-// Allow-list. `:address`, `:pool` and `:timeframe` are validated below.
+// Allow-list. `:network`, `:address`, `:pool` and `:timeframe` are validated below.
 // Only the query params listed here are forwarded.
 const ROUTES = [
-  { path: `${SOL}/tokens/:address/info`, ttl: TTL_TOKEN, query: [] },
-  { path: `${SOL}/tokens/:address/pools`, ttl: TTL_TOKEN, query: ['include', 'page', 'sort'] },
-  { path: `${SOL}/tokens/:address/top_holders`, ttl: TTL_TOKEN, query: ['holders', 'include_pnl_details'] },
-  { path: `${SOL}/tokens/:address`, ttl: TTL_TOKEN, query: ['include', 'include_composition'] },
-  { path: `${SOL}/pools/:pool/ohlcv/:timeframe`, ttl: TTL_OHLCV, query: ['aggregate', 'before_timestamp', 'limit', 'currency', 'token', 'include_empty_intervals'] },
-  { path: `${SOL}/pools/:pool/trades`, ttl: TTL_TOKEN, query: ['trade_volume_in_usd_greater_than', 'token'] },
-  { path: `${SOL}/pools/:pool`, ttl: TTL_TOKEN, query: ['include', 'include_volume_breakdown', 'include_composition'] },
-  { path: `${SOL}/trending_pools`, ttl: TTL_TOKEN, query: ['include', 'page', 'duration'] },
-  { path: '/onchain/search/pools', ttl: TTL_TOKEN, query: ['query', 'include', 'page'], fixed: { network: 'solana' } },
+  { path: `${NET}/tokens/:address/info`, ttl: TTL_TOKEN, query: [] },
+  { path: `${NET}/tokens/:address/pools`, ttl: TTL_TOKEN, query: ['include', 'page', 'sort'] },
+  { path: `${NET}/tokens/:address/top_holders`, ttl: TTL_TOKEN, query: ['holders', 'include_pnl_details'] },
+  { path: `${NET}/tokens/:address`, ttl: TTL_TOKEN, query: ['include', 'include_composition'] },
+  { path: `${NET}/pools/:pool/ohlcv/:timeframe`, ttl: TTL_OHLCV, query: ['aggregate', 'before_timestamp', 'limit', 'currency', 'token', 'include_empty_intervals'] },
+  { path: `${NET}/pools/:pool/trades`, ttl: TTL_TOKEN, query: ['trade_volume_in_usd_greater_than', 'token'] },
+  { path: `${NET}/pools/:pool`, ttl: TTL_TOKEN, query: ['include', 'include_volume_breakdown', 'include_composition'] },
+  { path: `${NET}/trending_pools`, ttl: TTL_TOKEN, query: ['include', 'page', 'duration'] },
+  // Searches Solana unless told another network, or "all" for every network.
+  { path: '/onchain/search/pools', ttl: TTL_TOKEN, query: ['query', 'include', 'page'], network: 'network' },
   {
-    // Filtered pool search, used to find liquid, established tokens. Always Solana.
+    // Filtered pool search, used to find liquid, established tokens. Solana unless told otherwise.
     path: '/onchain/pools/megafilter',
     ttl: TTL_TOKEN,
     query: [
@@ -62,7 +73,7 @@ const ROUTES = [
       'holder_count_min', 'holder_count_max',
       'top_10_holders_percentage_min', 'top_10_holders_percentage_max',
     ],
-    fixed: { networks: 'solana' },
+    network: 'networks',
   },
 ].map((r) => ({ ...r, parts: r.path.split('/').filter(Boolean) }));
 
@@ -72,7 +83,9 @@ const VERDICTS = {
   danger: 'Looks dangerous',
 };
 
-const cache = new Map(); // key -> { expires, body }
+const cache = new Map(); // key -> { expires, body }. The key holds the network, so networks never share an entry.
+let networks = null; // { expires, list: [{ id, name }], ids: Set }
+let networksFailedAt = 0;
 const hits = new Map(); // ip -> { count, reset }
 const explainHits = new Map(); // ip -> { count, reset }, plus one shared entry
 const explainCache = new Map(); // key -> { expires, body }
@@ -142,32 +155,108 @@ function routePath(event) {
   return p || '/';
 }
 
-// Returns { route, error } for a request path.
+// Returns { route, error, network, upstreamPath } for a request path, or null.
 function matchRoute(p) {
   const parts = p.split('/').filter(Boolean);
   for (const route of ROUTES) {
     if (route.parts.length !== parts.length) continue;
     let ok = true;
     let error = null;
+    let network = null;
     for (let i = 0; i < parts.length; i++) {
       const want = route.parts[i];
       const got = parts[i];
-      if (want === ':address' || want === ':pool') {
-        if (!BASE58.test(got)) error = 'invalid_address';
+      if (want === ':network') {
+        network = got;
+        if (!NETWORK_ID.test(got)) error = error || 'invalid_network';
+      } else if (want === ':address' || want === ':pool') {
+        // The network segment always comes first, so it is known here.
+        const shape = network === DEFAULT_NETWORK ? BASE58 : ANY_ADDRESS;
+        if (!shape.test(got)) error = error || 'invalid_address';
       } else if (want === ':timeframe') {
-        if (!TIMEFRAMES.includes(got)) error = 'invalid_timeframe';
+        if (!TIMEFRAMES.includes(got)) error = error || 'invalid_timeframe';
       } else if (want !== got) {
         ok = false;
         break;
       }
     }
-    if (ok) return { route, error, upstreamPath: '/' + parts.join('/') };
+    if (ok) return { route, error, network, upstreamPath: '/' + parts.map(encodeURIComponent).join('/') };
   }
   return null;
 }
 
+function parseNetworks(text) {
+  let data;
+  try {
+    data = JSON.parse(text).data;
+  } catch (e) {
+    return null;
+  }
+  if (!Array.isArray(data)) return null;
+  const out = [];
+  for (const item of data) {
+    const id = item && typeof item.id === 'string' ? item.id : '';
+    if (!NETWORK_ID.test(id)) continue;
+    const raw = item.attributes && typeof item.attributes.name === 'string' ? item.attributes.name : '';
+    const name = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) || id;
+    out.push({ id, name });
+  }
+  return out;
+}
+
+// CoinGecko's own list of networks, kept for an hour. An old list is used if a refresh fails.
+// Returns null only when there has never been a list.
+async function loadNetworks(key, now) {
+  if (networks && networks.expires > now) return networks;
+  if (now - networksFailedAt < NETWORK_RETRY_MS) return networks;
+  const list = [];
+  const seen = new Set();
+  try {
+    for (let page = 1; page <= NETWORK_PAGES_MAX; page++) {
+      const res = await fetchWithTimeout(`${CG_BASE}/onchain/networks?page=${page}`, {
+        method: 'GET',
+        headers: { accept: 'application/json', 'x-cg-pro-api-key': key },
+      });
+      if (!res.ok) throw new Error('networks');
+      const items = parseNetworks(await res.text());
+      if (!items) throw new Error('networks');
+      let added = 0;
+      for (const item of items) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        list.push(item);
+        added++;
+      }
+      // A short or repeated page is the last one.
+      if (items.length < 100 || added === 0) break;
+    }
+  } catch (e) {
+    networksFailedAt = now;
+    return networks;
+  }
+  if (!list.length) {
+    networksFailedAt = now;
+    return networks;
+  }
+  networks = { expires: now + TTL_NETWORKS * 1000, list, ids: seen };
+  return networks;
+}
+
+// Solana is always allowed without asking, so the original Solana routes never depend on the list.
+// Returns null if allowed, otherwise the error response.
+async function checkNetworks(ids, key, now) {
+  const others = ids.filter((id) => id !== DEFAULT_NETWORK);
+  if (!others.length) return null;
+  if (others.some((id) => !NETWORK_ID.test(id))) return json(400, { error: 'invalid_network' });
+  const known = await loadNetworks(key, now);
+  if (!known) return json(503, { error: 'networks_unavailable' });
+  if (others.some((id) => !known.ids.has(id))) return json(400, { error: 'invalid_network' });
+  return null;
+}
+
 // Returns a sorted query string with only allow-listed params, or null if a value is bad.
-function buildQuery(route, params) {
+// `networkValue` is what goes in the route's network param, if it has one.
+function buildQuery(route, params, networkValue) {
   const out = [];
   for (const name of route.query) {
     const v = params && params[name];
@@ -180,7 +269,7 @@ function buildQuery(route, params) {
     }
     out.push([name, s]);
   }
-  for (const [k, v] of Object.entries(route.fixed || {})) out.push([k, v]);
+  if (route.network && networkValue) out.push([route.network, networkValue]);
   out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const qs = new URLSearchParams(out).toString();
   return qs.length > MAX_QUERY_CHARS ? null : qs;
@@ -203,15 +292,31 @@ function cacheHeaders(ttl) {
 async function handleCoinGecko(event, match) {
   if (match.error) return json(400, { error: match.error });
 
-  const qs = buildQuery(match.route, event.queryStringParameters);
-  if (qs === null) return json(400, { error: 'invalid_query' });
-
   const key = process.env.COINGECKO_API_KEY;
   if (!key) return json(503, { error: 'not_configured' });
+  const now = Date.now();
+
+  // Which networks this request names: in the path, or in the route's network param.
+  let wanted = match.network ? [match.network] : [];
+  let networkValue = '';
+  if (match.route.network) {
+    const raw = String((event.queryStringParameters || {})[match.route.network] || DEFAULT_NETWORK);
+    if (raw.length > 200) return json(400, { error: 'invalid_network' });
+    if (raw === ALL_NETWORKS && match.route.network === 'network') {
+      networkValue = ''; // search every network
+    } else {
+      wanted = match.route.network === 'networks' ? raw.split(',') : [raw];
+      networkValue = raw;
+    }
+  }
+  const refused = await checkNetworks(wanted, key, now);
+  if (refused) return refused;
+
+  const qs = buildQuery(match.route, event.queryStringParameters, networkValue);
+  if (qs === null) return json(400, { error: 'invalid_query' });
 
   const target = match.upstreamPath + (qs ? `?${qs}` : '');
   const ttl = match.route.ttl;
-  const now = Date.now();
 
   const hit = cache.get(target);
   if (hit && hit.expires > now) {
@@ -387,15 +492,26 @@ exports.handler = async function handler(event) {
 
   if (p === '/ping') return json(200, { ok: true });
 
+  if (p === '/networks') {
+    const key = process.env.COINGECKO_API_KEY;
+    if (!key) return json(503, { error: 'not_configured' });
+    const known = await loadNetworks(key, now);
+    if (!known) return json(503, { error: 'networks_unavailable' });
+    return json(200, { data: known.list }, cacheHeaders(TTL_NETWORKS));
+  }
+
   const match = matchRoute(p);
   if (!match) return json(404, { error: 'not_found' });
   return handleCoinGecko(event, match);
 };
 
 // For local tests only.
+exports._parseNetworks = parseNetworks;
 exports._reset = function reset() {
   cache.clear();
   hits.clear();
   explainHits.clear();
   explainCache.clear();
+  networks = null;
+  networksFailedAt = 0;
 };
