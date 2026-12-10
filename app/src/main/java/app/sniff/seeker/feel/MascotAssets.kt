@@ -40,8 +40,8 @@ object MascotAssets {
 
     fun forVerdict(verdict: Verdict, enoughData: Boolean): MascotState = when {
         !enoughData -> MascotState.NO_DATA
-        verdict == Verdict.SAFE -> MascotState.NORMAL
-        verdict == Verdict.CAREFUL -> MascotState.CAREFUL
+        verdict == Verdict.PASS -> MascotState.NORMAL
+        verdict == Verdict.CAUTION -> MascotState.CAREFUL
         else -> MascotState.DANGER
     }
 

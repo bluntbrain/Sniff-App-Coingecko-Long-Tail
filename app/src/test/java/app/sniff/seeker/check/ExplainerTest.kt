@@ -18,10 +18,12 @@ class ExplainerTest {
             oldestPoolCreatedAt = now.minusSeconds(5 * 3600)),
         now,
     )
-    private val safe = VerdictRules.judge(
-        TokenFacts(Fixtures.ADDRESS, liquidityUsd = 4_000_000.0, volume24hUsd = 900_000.0, poolCount = 3,
-            oldestPoolCreatedAt = now.minusSeconds(400L * 86_400), top10HolderPct = 41.0),
-        now,
+    private val safe = TokenReport(
+        TokenFacts(Fixtures.ADDRESS),
+        Verdict.PASS,
+        listOf(Reason(ReasonTone.GOOD, "About \$4M sits in its trading pools.", Check.LIQUIDITY)),
+        enoughData = true,
+        headline = "No red flags in 12 of 12 checks.",
     )
 
     private class Fake(val answer: (String) -> ProxyResponse) : ProxyClient {
@@ -48,17 +50,17 @@ class ExplainerTest {
         assertEquals(setOf("verdict", "reasons"), json.keys().asSequence().toSet())
         assertEquals("danger", json.getString("verdict"))
         val reasons = json.getJSONArray("reasons")
-        assertEquals(danger.reasons.size, reasons.length())
+        assertEquals(minOf(danger.reasons.size, Explainer.MAX_REASONS), reasons.length())
         assertEquals(danger.reasons.first().text, reasons.getString(0))
         assertTrue(body.toByteArray().size < 2_000)
         assertTrue(Fixtures.ADDRESS !in body)
     }
 
     @Test
-    fun `safe is sent as normal`() = runBlocking {
-        val fake = Fake { reply("normal", "Nothing worrying showed up in the basic checks for this token.") }
-        assertEquals("Nothing worrying showed up in the basic checks for this token.", Explainer(fake).explain(safe))
-        assertEquals("normal", JSONObject(fake.posts.single().second).getString("verdict"))
+    fun `a pass is sent as pass`() = runBlocking {
+        val fake = Fake { reply("pass", "No red flags showed up in the checks that ran for this token.") }
+        assertEquals("No red flags showed up in the checks that ran for this token.", Explainer(fake).explain(safe))
+        assertEquals("pass", JSONObject(fake.posts.single().second).getString("verdict"))
     }
 
     @Test
@@ -83,8 +85,10 @@ class ExplainerTest {
         assertNull(explain(danger, "normal", "This token looks dangerous because the pool is tiny."))
         assertNull(explain(danger, "danger", "This token looks safe and is a great buy right now."))
         assertNull(explain(danger, "danger", "Honestly it is totally fine, go ahead and buy."))
-        assertNull(explain(safe, "normal", "This token is a scam and you should stay away."))
-        assertNull(explain(safe, "normal", "Guaranteed profit, this token cannot fail you."))
+        assertNull(explain(safe, "pass", "This token is a scam and you should stay away."))
+        // A pass is never called safe.
+        assertNull(explain(safe, "pass", "This token passed every check and is safe to buy."))
+        assertNull(explain(safe, "pass", "Guaranteed profit, this token cannot fail you."))
         assertNull(explain(danger, "danger", "Dangerous token, read more at https://example.com now."))
         assertNull(explain(danger, "danger", "Bad."))
         assertNull(explain(danger, "danger", "x".repeat(300)))
@@ -102,10 +106,10 @@ class ExplainerTest {
     fun `clean tidies spacing, quotes and extra lines`() {
         assertEquals(
             "Be careful: this token is new and thinly traded.",
-            Explainer.clean("  \"Be careful:   this token is new\tand thinly traded.\"\nSecond line.", Verdict.CAREFUL),
+            Explainer.clean("  \"Be careful:   this token is new\tand thinly traded.\"\nSecond line.", Verdict.CAUTION),
         )
         assertEquals("It is not safe to assume this will hold.", Explainer.clean("It is not safe to assume this will hold.", Verdict.DANGER))
-        assertNull(Explainer.clean(null, Verdict.SAFE))
+        assertNull(Explainer.clean(null, Verdict.PASS))
     }
 
     @Test

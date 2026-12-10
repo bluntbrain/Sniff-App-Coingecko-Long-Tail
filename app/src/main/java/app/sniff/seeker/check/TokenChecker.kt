@@ -92,7 +92,27 @@ class TokenChecker(
         val poolsPart = pools.okBody()?.let { TokenParser.parsePools(it, address, network) }
         // Holder data is optional: CoinGecko does not have it for every token.
         val holdersPart = holders.okBody()?.let(TokenParser::parseHolders)
-        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart).copy(network = network)
+
+        // Second round, both optional: the main pool's own page says how much liquidity is locked,
+        // and for a token CoinGecko does not list, a coin search says if a listed coin has its ticker.
+        val symbol = infoPart?.symbol ?: tokenPart?.symbol
+        val listed = (infoPart?.coinId ?: tokenPart?.coinId) != null
+        val mainPool = poolsPart?.mainPoolAddress?.takeIf { ANY_ADDRESS.matches(it) }
+        val (poolPage, search) = coroutineScope {
+            val pool = async { if (mainPool == null) Fetched(NOT_ASKED, null) else fetch("/api/onchain/networks/$network/pools/$mainPool") }
+            val coins = async {
+                if (listed || symbol == null) Fetched(NOT_ASKED, null) else fetch(SEARCH_PATH, mapOf("query" to symbol))
+            }
+            pool.await() to coins.await()
+        }
+        val poolPart = poolPage.okBody()?.let(TokenParser::parsePoolDetail)
+        val tickerSearch = if (symbol == null) null else search.okBody()?.let { TokenParser.parseTickerSearch(it, symbol) }
+
+        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart, poolPart).copy(
+            network = network,
+            tickerSearch = tickerSearch,
+            rateLimited = (all + poolPage + search).any { it.status == 429 },
+        )
         return CheckOutcome.Found(VerdictRules.judge(facts, now()))
     }
 
@@ -101,9 +121,9 @@ class TokenChecker(
         fun okBody(): String? = body.takeIf { status == 200 }
     }
 
-    private suspend fun fetch(path: String): Fetched = withContext(io) {
+    private suspend fun fetch(path: String, query: Map<String, String> = emptyMap()): Fetched = withContext(io) {
         try {
-            val response = client.get(path, emptyMap())
+            val response = client.get(path, query)
             Fetched(response.status, response.body)
         } catch (e: IOException) {
             Fetched(null, null)
@@ -114,6 +134,9 @@ class TokenChecker(
         /** Stands for "this call was skipped". Never a real status. */
         const val NOT_ASKED = -1
         val NETWORK_ID = Regex("^[a-z0-9][a-z0-9_-]{0,49}$")
+        /** The shape the proxy accepts for a pool address. Anything else is not sent. */
+        val ANY_ADDRESS = Regex("^[A-Za-z0-9][A-Za-z0-9_.:\\-]{1,199}$")
+        const val SEARCH_PATH = "/api/search"
     }
 }
 

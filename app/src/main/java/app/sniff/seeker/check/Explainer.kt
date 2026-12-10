@@ -46,8 +46,8 @@ class Explainer(
 
         /** The proxy's names for the three verdicts. */
         fun wordFor(verdict: Verdict): String = when (verdict) {
-            Verdict.SAFE -> "normal"
-            Verdict.CAREFUL -> "careful"
+            Verdict.PASS -> "pass"
+            Verdict.CAUTION -> "caution"
             Verdict.DANGER -> "danger"
         }
 
@@ -60,6 +60,7 @@ class Explainer(
         private val PROMISE = Regex("\\b(guarantee\\w*|risk[- ]free|can't lose|cannot lose)\\b", RegexOption.IGNORE_CASE)
         private val CALLS_IT_SAFE =
             Regex("\\b(is|looks|seems|appears)\\s+(completely |totally |very |perfectly )?(safe|fine|normal)\\b", RegexOption.IGNORE_CASE)
+        private val SAFE_WORD = Regex("\\bsafe\\b", RegexOption.IGNORE_CASE)
         private val CALLS_IT_BAD = Regex("\\b(scam|rug ?pull|dangerous)\\b", RegexOption.IGNORE_CASE)
 
         /**
@@ -73,7 +74,8 @@ class Explainer(
             if (sentence.length !in MIN_SENTENCE_CHARS..MAX_SENTENCE_CHARS) return null
             if (LINK.containsMatchIn(sentence) || PROMISE.containsMatchIn(sentence)) return null
             val argues = when (verdict) {
-                Verdict.SAFE -> CALLS_IT_BAD.containsMatchIn(sentence)
+                // A pass is "no red flags in the checks that ran". It is never "safe".
+                Verdict.PASS -> CALLS_IT_BAD.containsMatchIn(sentence) || SAFE_WORD.containsMatchIn(sentence)
                 else -> CALLS_IT_SAFE.containsMatchIn(sentence)
             }
             return sentence.takeUnless { argues }

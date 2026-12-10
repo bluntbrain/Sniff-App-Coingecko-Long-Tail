@@ -34,8 +34,8 @@ data class HapticPattern(val timingsMs: List<Long>, val amplitudes: List<Int>) {
 /** The one place that decides what each moment feels like. Tune the numbers here. */
 object HapticMap {
     fun forVerdict(verdict: Verdict): HapticEvent = when (verdict) {
-        Verdict.SAFE -> HapticEvent.VERDICT_NORMAL
-        Verdict.CAREFUL -> HapticEvent.VERDICT_CAREFUL
+        Verdict.PASS -> HapticEvent.VERDICT_NORMAL
+        Verdict.CAUTION -> HapticEvent.VERDICT_CAREFUL
         Verdict.DANGER -> HapticEvent.VERDICT_DANGER
     }
 

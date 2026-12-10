@@ -24,6 +24,13 @@ data class Alternative(
  */
 object Alternatives {
     const val MAX = 3
+
+    /** What a suggestion must have. These are pool basics only, not a full check. */
+    const val MIN_LIQUIDITY_USD = 50_000.0
+    const val MIN_VOLUME_USD = 1_000.0
+    val MIN_AGE: java.time.Duration = java.time.Duration.ofDays(30)
+    const val MAX_DROP_PCT = -50.0
+    const val MAX_TOP10_PCT = 50.0
     const val TRENDING_PATH = "/api/onchain/networks/solana/trending_pools"
 
     /** Trending pools on one network. */
@@ -36,12 +43,12 @@ object Alternatives {
      * on CoinGecko. The app then orders them by pool size. [pick] still runs the rules on whatever comes back.
      */
     val MEGAFILTER_QUERY: Map<String, String> = mapOf(
-        "reserve_in_usd_min" to VerdictRules.LIQUIDITY_CAREFUL_USD.toLong().toString(),
-        "h24_volume_usd_min" to VerdictRules.VOLUME_CAREFUL_USD.toLong().toString(),
-        "pool_created_hour_min" to VerdictRules.AGE_CAREFUL.toHours().toString(),
-        "price_change_percentage_min" to VerdictRules.DROP_CAREFUL_PCT.toLong().toString(),
+        "reserve_in_usd_min" to MIN_LIQUIDITY_USD.toLong().toString(),
+        "h24_volume_usd_min" to MIN_VOLUME_USD.toLong().toString(),
+        "pool_created_hour_min" to MIN_AGE.toHours().toString(),
+        "price_change_percentage_min" to MAX_DROP_PCT.toLong().toString(),
         "price_change_percentage_duration" to "24h",
-        "top_10_holders_percentage_max" to VerdictRules.TOP10_CAREFUL_PCT.toLong().toString(),
+        "top_10_holders_percentage_max" to MAX_TOP10_PCT.toLong().toString(),
         // Known honeypots are left out. Most tokens have no honeypot result, so those stay in.
         "checks" to "on_coingecko,no_honeypot",
         "include_unknown_honeypot_tokens" to "true",
@@ -69,17 +76,16 @@ object Alternatives {
             .take(MAX)
             .toList()
 
+    /** Pool money, trading and age must all be known and healthy, with no big fall in the last day. */
     private fun passesRules(pool: TokenParser.PoolItem, now: Instant): Boolean {
-        val facts = TokenFacts(
-            address = pool.baseAddress,
-            liquidityUsd = pool.liquidityUsd,
-            volume24hUsd = pool.volume24hUsd,
-            poolCount = 1,
-            oldestPoolCreatedAt = pool.createdAt,
-            priceChange24hPct = pool.priceChange24hPct,
-        )
-        // Trading volume must be known too: an unknown is fine for a verdict, not for a suggestion.
-        return pool.volume24hUsd != null && VerdictRules.judge(facts, now).verdict == Verdict.SAFE
+        val liquidity = pool.liquidityUsd ?: return false
+        val volume = pool.volume24hUsd ?: return false
+        val created = pool.createdAt ?: return false
+        val change = pool.priceChange24hPct
+        return liquidity >= MIN_LIQUIDITY_USD &&
+            volume >= MIN_VOLUME_USD &&
+            java.time.Duration.between(created, now) >= MIN_AGE &&
+            (change == null || change > MAX_DROP_PCT)
     }
 }
 

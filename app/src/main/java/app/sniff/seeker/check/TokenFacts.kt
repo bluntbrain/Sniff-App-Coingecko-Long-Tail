@@ -36,7 +36,49 @@ data class TokenFacts(
     val holderCount: Long? = null,
     /** The biggest wallets, largest first. Empty when the holder list was not available. */
     val topHolders: List<Holder> = emptyList(),
-)
+    val priceUsd: Double? = null,
+    /** Null means CoinGecko gave no market cap. It is never treated as zero. */
+    val marketCapUsd: Double? = null,
+    val fdvUsd: Double? = null,
+    /** CoinGecko's id for the coin this contract is listed as, when it is listed. */
+    val coinId: String? = null,
+    /** Null when the field was missing. UNKNOWN is CoinGecko's own "unknown", which is not a "no". */
+    val honeypot: Honeypot? = null,
+    /** As CoinGecko sends them: "no" means nobody can mint or freeze. Null when missing. */
+    val mintAuthority: String? = null,
+    val freezeAuthority: String? = null,
+    val developerAddress: String? = null,
+    val developerHoldingPct: Double? = null,
+    /** Null when the token did not come from a launchpad, or the data did not say. */
+    val launchpadGraduated: Boolean? = null,
+    val launchpadProgressPct: Double? = null,
+    /** Addresses of the pools CoinGecko returned for this token. */
+    val poolAddresses: Set<String> = emptySet(),
+    /** The pool CoinGecko ranks first for this token. */
+    val mainPoolAddress: String? = null,
+    /** The biggest pool's share of all the pool money we saw, in percent. */
+    val biggestPoolSharePct: Double? = null,
+    /** Share of the main pool's liquidity that is locked, in percent. Null when CoinGecko does not say. */
+    val lockedLiquidityPct: Double? = null,
+    /** True when the main pool's own page could not be read at all. */
+    val mainPoolUnreadable: Boolean = false,
+    /** What the coin search said about this ticker. Null when the search was not run or failed. */
+    val tickerSearch: TickerSearch? = null,
+    /** True when CoinGecko refused one of the calls for being asked too often. */
+    val rateLimited: Boolean = false,
+) {
+    /** True for a wallet that is one of the pools CoinGecko named, or that it labels as a pool. */
+    fun isIdentifiedPool(holder: Holder): Boolean =
+        holder.label.equals("LP", ignoreCase = true) || poolAddresses.any { it.equals(holder.address, ignoreCase = true) }
+}
+
+enum class Honeypot { YES, NO, UNKNOWN }
+
+/** A CoinGecko-listed coin that uses the same ticker as the token being checked. */
+data class ListedCoin(val id: String, val name: String?, val rank: Int)
+
+/** The answer to "does a ranked CoinGecko coin already use this ticker?". Null [sameTicker] means no. */
+data class TickerSearch(val sameTicker: ListedCoin?)
 
 data class Holder(
     val rank: Int,
@@ -46,19 +88,39 @@ data class Holder(
     val percentage: Double,
 )
 
-enum class Verdict { SAFE, CAREFUL, DANGER }
+enum class Verdict { PASS, CAUTION, DANGER }
 
+/** BAD is a red flag, WARN a caution, UNKNOWN a check that did not run, GOOD a check that came back clear. */
 enum class ReasonTone { BAD, WARN, UNKNOWN, NEUTRAL, GOOD }
 
-data class Reason(val tone: ReasonTone, val text: String)
+/** The checks Sniff runs. [label] is how a check is named when it did not run. */
+enum class Check(val label: String) {
+    HONEYPOT("honeypot"),
+    AUTHORITIES("mint and freeze control"),
+    TOP10("top 10 wallets"),
+    BIGGEST_WALLET("biggest wallet"),
+    LIQUIDITY("pool money"),
+    LIQUIDITY_VS_CAP("pool money against market cap"),
+    LOCKED("locked liquidity"),
+    PRICE("price crash"),
+    DEVELOPER("developer wallet"),
+    POOLS("pool spread and age"),
+    SUPPLY("supply in circulation"),
+    TICKER("ticker match"),
+    LAUNCHPAD("launchpad"),
+}
+
+data class Reason(val tone: ReasonTone, val text: String, val check: Check? = null)
 
 data class TokenReport(
     val facts: TokenFacts,
     val verdict: Verdict,
-    /** Two to four reasons, most serious first. */
+    /** One reason per check, most serious first. */
     val reasons: List<Reason>,
     /** False when the main checks had nothing to go on. */
     val enoughData: Boolean,
-    /** An honest caveat about the data, shown under the reasons. */
-    val note: String? = null,
+    /** The line under the verdict, for example "No red flags in 9 of 11 checks. Not run: honeypot." */
+    val headline: String = "",
+    /** Honest caveats about the data, shown under the reasons. */
+    val notes: List<String> = emptyList(),
 )

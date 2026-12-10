@@ -62,10 +62,13 @@ class LiveFixtureTest {
             TokenParser.parseHolders(live("bonk-top-holders.json")),
         )
         assertEquals(40.96, facts.top10HolderPct!!, 0.01)
-        assertEquals(5, facts.topHolders.size)
+        assertEquals(10, facts.topHolders.size)
         val report = VerdictRules.judge(facts, now)
-        assertEquals(Verdict.SAFE, report.verdict)
-        assertTrue(report.reasons.any { it.text.startsWith("The 10 biggest wallets hold about 41%") })
+        // Bonk's pools hold under 2% of its market cap, which the rules count as a red flag.
+        assertEquals(Verdict.DANGER, report.verdict)
+        assertEquals("1 red flag in 11 of 12 checks. One is enough. Not run: honeypot.", report.headline)
+        assertTrue(report.reasons.any { it.text == "Top 10 wallets excluding identified pools: 41%. That's a lot in few hands." })
+        assertTrue(report.reasons.any { it.text == "The biggest wallet that isn't an identified pool holds 10.6%." })
     }
 
     @Test
@@ -73,7 +76,7 @@ class LiveFixtureTest {
         assertNull(TokenParser.parseHolders("""{"error":"upstream_error","upstream_status":404}"""))
         assertNull(TokenParser.parseHolders("""{"data":{"attributes":{"holders":[]}}}"""))
         assertNull(TokenParser.parseHolders("not json"))
-        // Fewer than 10 wallets listed: show them, but do not claim a top 10 share.
+        // Fewer than 10 wallets listed: what they hold is a floor, so it can raise a red flag but never clear one.
         val few = TokenParser.parseHolders(
             """{"data":{"attributes":{"holders":[
                 {"rank":1,"address":"A","label":null,"percentage":"60.5"},
@@ -84,6 +87,13 @@ class LiveFixtureTest {
         assertNull(few.top10Pct)
         val facts = TokenParser.facts(bonk, null, null, null, few)
         assertNull(facts.top10HolderPct)
-        assertEquals("Not enough data on who holds it.", VerdictRules.judge(facts, now).reasons.first { it.text.contains("holds") }.text)
+        val report = VerdictRules.judge(facts, now)
+        assertEquals(
+            "One wallet that isn't an identified pool holds 60.5%. It could crash the price alone.",
+            report.reasons.single { it.check == Check.BIGGEST_WALLET }.text,
+        )
+        val small = VerdictRules.judge(facts.copy(topHolders = listOf(Holder(1, "A", null, 12.0))), now)
+        assertEquals(ReasonTone.UNKNOWN, small.reasons.single { it.check == Check.TOP10 }.tone)
+        assertEquals("CoinGecko listed only 1 wallet, so Sniff couldn't add up the top 10.", small.reasons.single { it.check == Check.TOP10 }.text)
     }
 }

@@ -22,6 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,29 +67,21 @@ import java.time.Instant
 
 private class VerdictLook(
     val title: String,
-    val line: String,
     val fill: Color,
     val accent: Color,
     val puppy: Int,
 )
 
 private fun lookFor(report: TokenReport, colors: BiscuitColors): VerdictLook = when (report.verdict) {
-    Verdict.SAFE -> VerdictLook(
-        "Looks normal",
-        "Nothing worrying in the basics we checked.",
-        colors.safeSoft, colors.safeText, R.drawable.sniff_happy,
-    )
-    Verdict.CAREFUL -> VerdictLook(
-        "Careful",
-        if (report.enoughData) "A few things to think about before you buy." else "Not enough data to judge this token.",
-        colors.carefulSoft, colors.carefulText, R.drawable.sniff_tilt,
-    )
-    Verdict.DANGER -> VerdictLook(
-        "Looks dangerous",
-        "Sniff found a serious warning sign.",
-        colors.dangerSoft, colors.dangerText, R.drawable.sniff_alarmed,
-    )
+    Verdict.PASS -> VerdictLook("Pass", colors.safeSoft, colors.safeText, R.drawable.sniff_happy)
+    Verdict.CAUTION -> VerdictLook("Caution", colors.carefulSoft, colors.carefulText, R.drawable.sniff_tilt)
+    Verdict.DANGER -> VerdictLook("Danger", colors.dangerSoft, colors.dangerText, R.drawable.sniff_alarmed)
 }
+
+/** CoinGecko's page for a listed coin, or its on-chain site GeckoTerminal for a token it does not list. */
+fun tokenPageUrl(facts: TokenFacts): String =
+    facts.coinId?.let { "https://www.coingecko.com/en/coins/$it" }
+        ?: "https://www.geckoterminal.com/${facts.network}/tokens/${facts.address}"
 
 @Composable
 fun ResultScreen(
@@ -96,6 +94,8 @@ fun ResultScreen(
     sentence: String? = null,
     /** True when the token was found from the words of a shared post, not from an address. */
     fromPost: Boolean = false,
+    /** Opens a web page. The app only ever passes CoinGecko's own pages. */
+    onOpenLink: (String) -> Unit = {},
 ) {
     val colors = Biscuit.colors
     val look = lookFor(report, colors)
@@ -143,8 +143,11 @@ fun ResultScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(sentence ?: look.line, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                // Which checks ran and which did not. Always from the rules, never from the model.
+                Text(report.headline, style = MaterialTheme.typography.bodyLarge, color = colors.text)
                 if (sentence != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(sentence, style = MaterialTheme.typography.bodyMedium, color = colors.text)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Summary written by AI from the reasons below. The verdict comes from Sniff's fixed rules.",
@@ -171,9 +174,14 @@ fun ResultScreen(
                         color = colors.muted,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                // Says which checks ran, so the verdict never reads as covering more than it did.
-                Text(Coverage.summary(report), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                if (!report.enoughData) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Not enough data: CoinGecko had none of the main numbers Sniff checks for this token.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                    )
+                }
             }
 
             StickerCard(modifier = Modifier.appear(1)) {
@@ -187,22 +195,25 @@ fun ResultScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     report.reasons.forEach { ReasonRow(it) }
                 }
-                report.note?.let {
-                    Spacer(Modifier.height(14.dp))
+                if (report.notes.isNotEmpty()) Spacer(Modifier.height(6.dp))
+                report.notes.forEach {
+                    Spacer(Modifier.height(8.dp))
                     Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted)
                 }
             }
 
-            Box(Modifier.appear(2)) { DipCard(facts) }
+            Box(Modifier.appear(2)) { NumbersCard(facts, onOpenLink) }
 
-            Box(Modifier.appear(3)) { HoldersCard(facts) }
+            Box(Modifier.appear(3)) { DipCard(facts) }
 
-            if (alternatives.isNotEmpty() && report.verdict != Verdict.SAFE) {
-                Box(Modifier.appear(4)) { AlternativesCard(alternatives, Networks.name(facts.network), onPickAlternative) }
+            Box(Modifier.appear(4)) { HoldersCard(facts) }
+
+            if (alternatives.isNotEmpty() && report.verdict != Verdict.PASS) {
+                Box(Modifier.appear(5)) { AlternativesCard(alternatives, Networks.name(facts.network), onPickAlternative) }
             }
 
             Text(
-                text = "Sniff checks a few basics from market data. It can't promise any token is safe.",
+                text = "Sniff checks what CoinGecko's data can show. It can't promise any token is safe.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted,
                 textAlign = TextAlign.Center,
@@ -212,6 +223,67 @@ fun ResultScreen(
             Attribution(onOpenAttribution)
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+/** Price, market cap, trading and pool money, with a link out and a way to copy the address. */
+@Composable
+private fun NumbersCard(facts: TokenFacts, onOpenLink: (String) -> Unit) {
+    val colors = Biscuit.colors
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(facts.address) { mutableStateOf(false) }
+    StickerCard {
+        Text(
+            "The numbers",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.text,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // A number CoinGecko did not give is shown as "No data", never as zero.
+            NumberRow("Price", facts.priceUsd?.let(VerdictRules::price))
+            NumberRow("Market cap", facts.marketCapUsd?.let(VerdictRules::usd))
+            NumberRow("24h volume", facts.volume24hUsd?.let(VerdictRules::usd))
+            NumberRow("Liquidity", facts.liquidityUsd?.let(VerdictRules::usd))
+        }
+        Spacer(Modifier.height(14.dp))
+        // Stacked, so neither label wraps on a narrow phone.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(
+                if (facts.coinId != null) "View on CoinGecko" else "View on GeckoTerminal",
+                onClick = { onOpenLink(tokenPageUrl(facts)) },
+            )
+            PillButton(
+                if (copied) "Copied" else "Copy address",
+                onClick = {
+                    clipboard.setText(AnnotatedString(facts.address))
+                    copied = true
+                },
+                description = "Copy the token address",
+            )
+        }
+        if (facts.coinId == null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "CoinGecko doesn't list this token. GeckoTerminal is CoinGecko's on-chain site.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NumberRow(label: String, value: String?) {
+    val colors = Biscuit.colors
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.muted, modifier = Modifier.weight(1f))
+        Text(
+            value ?: "No data",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (value == null) colors.muted else colors.text,
+        )
     }
 }
 
@@ -270,25 +342,39 @@ private fun HoldersCard(facts: TokenFacts) {
             Text(Coverage.HOLDERS_NOT_CHECKED, style = MaterialTheme.typography.bodySmall, color = colors.muted)
             return@StickerCard
         }
-        if (top10 != null) {
+        val spread = VerdictRules.concentration(facts)
+        if (spread != null) {
+            val pct = spread.top10ExPoolsPct
             val accent = when {
-                VerdictRules.isBigListed(facts) -> colors.muted
-                top10 >= VerdictRules.TOP10_DANGER_PCT -> colors.danger
-                top10 >= VerdictRules.TOP10_CAREFUL_PCT -> colors.careful
+                pct > VerdictRules.TOP10_RED_PCT -> colors.danger
+                pct >= VerdictRules.TOP10_CAUTION_PCT -> colors.careful
                 else -> colors.safe
             }
-            Text("${Math.round(top10)}%", style = MaterialTheme.typography.displaySmall, color = colors.text)
-            Text("held by the 10 biggest wallets", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+            Text("${VerdictRules.percent(pct)}%", style = MaterialTheme.typography.displaySmall, color = colors.text)
+            Text(VerdictRules.TOP10_LABEL, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             Spacer(Modifier.height(10.dp))
-            ShareBar(fraction = (top10 / 100.0).toFloat(), fill = accent)
-            if (top10 >= VerdictRules.TOP10_CAREFUL_PCT && VerdictRules.isBigListed(facts)) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    VerdictRules.BIG_LISTED_HOLDERS_NOTE,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted,
-                )
-            }
+            ShareBar(fraction = (pct / 100.0).toFloat(), fill = accent)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                when (spread.poolsExcluded) {
+                    0 -> "None of the 10 biggest wallets is a pool CoinGecko identifies."
+                    1 -> "1 of the 10 biggest wallets is a trading pool and was left out."
+                    else -> "${spread.poolsExcluded} of the 10 biggest wallets are trading pools and were left out."
+                } + " " + VerdictRules.concentrationCaveat(facts.network),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+            )
+        } else if (top10 != null) {
+            Text("${VerdictRules.percent(top10)}%", style = MaterialTheme.typography.displaySmall, color = colors.text)
+            Text("held by the 10 biggest wallets, pools included", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+            Spacer(Modifier.height(10.dp))
+            ShareBar(fraction = (top10 / 100.0).toFloat(), fill = colors.muted)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "CoinGecko gave no wallet list, so Sniff couldn't take the pools out of this number.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+            )
         }
         facts.holderCount?.let {
             Spacer(Modifier.height(10.dp))
@@ -304,7 +390,10 @@ private fun HoldersCard(facts: TokenFacts) {
                 facts.topHolders.take(3).forEachIndexed { index, holder ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${index + 1}. ${holder.label ?: WalletMessages.shortAddress(holder.address)}",
+                            text = "${index + 1}. " + when {
+                                facts.isIdentifiedPool(holder) -> "Trading pool"
+                                else -> holder.label ?: WalletMessages.shortAddress(holder.address)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.text,
                             modifier = Modifier.weight(1f),
@@ -317,12 +406,6 @@ private fun HoldersCard(facts: TokenFacts) {
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Big wallets can be exchanges or trading pools, not only people.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.muted,
-            )
         }
     }
 }
@@ -415,11 +498,11 @@ private fun tokenTitle(facts: TokenFacts): String {
 private fun ReasonRow(reason: Reason) {
     val colors = Biscuit.colors
     val (dot, label) = when (reason.tone) {
-        ReasonTone.BAD -> colors.danger to "Warning"
-        ReasonTone.WARN -> colors.careful to "Careful"
-        ReasonTone.UNKNOWN -> colors.muted to "Unknown"
+        ReasonTone.BAD -> colors.danger to "Red flag"
+        ReasonTone.WARN -> colors.careful to "Caution"
+        ReasonTone.UNKNOWN -> colors.muted to "Not run"
         ReasonTone.NEUTRAL -> colors.muted to "Note"
-        ReasonTone.GOOD -> colors.safe to "Good"
+        ReasonTone.GOOD -> colors.safe to "Clear"
     }
     Row(verticalAlignment = Alignment.Top) {
         Box(
@@ -447,6 +530,7 @@ private fun ResultDangerPreview() = SniffTheme(darkTheme = false) {
         name = "Moon Pup",
         symbol = "MPUP",
         listedOnCoinGecko = false,
+        priceUsd = 0.0000021,
         liquidityUsd = 2_100.0,
         volume24hUsd = 40_000.0,
         poolCount = 1,

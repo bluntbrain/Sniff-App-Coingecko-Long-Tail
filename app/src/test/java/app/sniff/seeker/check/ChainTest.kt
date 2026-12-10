@@ -109,7 +109,7 @@ class ChainTest {
     }
 
     @Test
-    fun `a Solana address is checked on Solana with the same four calls and no lookup`() = runBlocking {
+    fun `a Solana address is checked on Solana with the four token calls, the main pool's page and no lookup`() = runBlocking {
         val client = Recorder { path, _ ->
             when {
                 path.endsWith("/info") -> ProxyResponse(200, Fixtures.INFO)
@@ -121,8 +121,9 @@ class ChainTest {
         val outcome = TokenChecker(client, now = { Instant.parse("2026-12-09T12:00:00Z") }).check(Fixtures.ADDRESS)
         assertEquals("solana", (outcome as CheckOutcome.Found).report.facts.network)
         val base = "/api/onchain/networks/solana/tokens/${Fixtures.ADDRESS}"
-        assertEquals(setOf("$base/info", base, "$base/pools", "$base/top_holders"), client.asked.map { it.first }.toSet())
-        assertEquals(4, client.asked.size)
+        val poolPage = "/api/onchain/networks/solana/pools/${Fixtures.POOL_1}"
+        assertEquals(setOf("$base/info", base, "$base/pools", "$base/top_holders", poolPage), client.asked.map { it.first }.toSet())
+        assertEquals(5, client.asked.size)
         assertTrue(client.asked.all { it.second.isEmpty() })
     }
 

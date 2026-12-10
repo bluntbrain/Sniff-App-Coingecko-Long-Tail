@@ -45,36 +45,4 @@ object Coverage {
         facts.poolCount == 0 -> NO_POOLS
         else -> DipCheck.NO_DATA
     }
-
-    /**
-     * One line for the verdict card that says which checks ran and which did not, so a
-     * verdict never reads as if it covered something it had no data for.
-     */
-    fun summary(report: TokenReport): String {
-        val facts = report.facts
-        val ran = buildList {
-            if (facts.liquidityUsd != null || facts.poolCount != null) add("pool money")
-            if (facts.oldestPoolCreatedAt != null) add("age")
-            if (facts.volume24hUsd != null) add("trading")
-            if (facts.top10HolderPct != null) add("top holders")
-        }
-        val missed = buildList {
-            if (facts.liquidityUsd == null && facts.poolCount == null) add("pool money")
-            if (facts.oldestPoolCreatedAt == null) add("age")
-            if (facts.volume24hUsd == null) add("trading")
-            if (facts.top10HolderPct == null) add("top holders")
-        }
-        val chain = Networks.name(facts.network)
-        return when {
-            ran.isEmpty() -> "Not enough data: CoinGecko had none of the numbers Sniff checks for this token on $chain."
-            missed.isEmpty() -> "Checked on $chain: ${list(ran)}."
-            else -> "Checked on $chain: ${list(ran)}. Not checked, no data: ${list(missed)}."
-        }
-    }
-
-    private fun list(items: List<String>): String = when (items.size) {
-        1 -> items[0]
-        2 -> "${items[0]} and ${items[1]}"
-        else -> items.dropLast(1).joinToString(", ") + " and " + items.last()
-    }
 }

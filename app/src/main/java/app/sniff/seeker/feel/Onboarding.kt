@@ -6,7 +6,7 @@ import android.content.Context
 object Onboarding {
     val SLIDES: List<String> = listOf(
         "Paste any token. Sniff it.",
-        "Looks normal, Careful, or Looks dangerous. Plain words, no jargon.",
+        "Pass, Caution or Danger. Plain words, no jargon.",
         "Sign in only. Sniff never moves your funds.",
     )
 

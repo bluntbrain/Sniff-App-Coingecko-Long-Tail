@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                 onPickAlternative = { address -> checkViewModel.checkOn(report.facts.network, address) },
                                 onBack = { checkViewModel.closeReport() },
                                 onOpenAttribution = ::openCoinGecko,
+                                onOpenLink = ::openTokenPage,
                                 modifier = screen,
                             )
                         }
@@ -233,6 +234,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openCoinGecko() = open("https://www.coingecko.com/en/api")
+
+    /** Opens a token's page. Only CoinGecko's own two sites are ever opened. */
+    private fun openTokenPage(url: String) {
+        if (url.startsWith("https://www.coingecko.com/") || url.startsWith("https://www.geckoterminal.com/")) open(url)
+    }
 
     /** Opens a store search for Solana wallet apps. Falls back to the web if there is no store app. */
     private fun openWalletSearch() {

@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -21,6 +22,8 @@ class TokenCheckerTest {
     private lateinit var server: HttpServer
     private val requests = mutableListOf<String>()
     private val headers = mutableListOf<Map<String, List<String>>>()
+    private val queries = mutableListOf<String>()
+    private val poolPage = "/api/onchain/networks/solana/pools/${Fixtures.POOL_1}"
 
     /** path suffix after the address ("", "/info", "/pools") -> status and body */
     private val answers = mutableMapOf<String, Pair<Int, String>>()
@@ -39,7 +42,9 @@ class TokenCheckerTest {
             }
             val (status, body) = answers[path.removePrefix(base)]
                 ?.takeIf { path.startsWith(base) }
+                ?: answers[path]
                 ?: (404 to """{"error":"not_found"}""")
+            synchronized(requests) { queries += exchange.requestURI.rawQuery.orEmpty() }
             val bytes = body.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
@@ -58,6 +63,13 @@ class TokenCheckerTest {
         answers["/pools"] = 200 to Fixtures.POOLS
     }
 
+    /** Every call answers, holders and the main pool's page included. */
+    private fun fullyChecked() {
+        answers["/info"] = 200 to Fixtures.INFO_CHECKED
+        answers["/top_holders"] = 200 to Fixtures.HOLDERS
+        answers[poolPage] = 200 to Fixtures.POOL_PAGE
+    }
+
     private fun all(status: Int, body: String) {
         for (key in listOf("/info", "", "/pools")) answers[key] = status to body
     }
@@ -72,15 +84,88 @@ class TokenCheckerTest {
     private fun report(outcome: CheckOutcome) = (outcome as CheckOutcome.Found).report
 
     @Test
-    fun `a healthy token comes back safe, using only the four proxy routes`() {
+    fun `a token with every answer passes, using five proxy routes and no coin search`() {
+        fullyChecked()
         val report = report(check("  ${Fixtures.ADDRESS}\n"))
-        assertEquals(Verdict.SAFE, report.verdict)
-        assertEquals("Bonk", report.facts.name)
+        assertEquals(Verdict.PASS, report.verdict)
+        // The sample token answer has no market cap, so the two checks that need one are named as not run.
         assertEquals(
-            setOf("GET $base", "GET $base/info", "GET $base/pools", "GET $base/top_holders"),
+            "No red flags in 9 of 12 checks. Not run: honeypot, pool money against market cap and supply in circulation.",
+            report.headline,
+        )
+        assertEquals("Bonk", report.facts.name)
+        assertEquals(99.5, report.facts.lockedLiquidityPct!!, 0.0)
+        assertEquals(18.0, VerdictRules.concentration(report.facts)!!.top10ExPoolsPct, 0.0001)
+        assertEquals(
+            setOf("GET $base", "GET $base/info", "GET $base/pools", "GET $base/top_holders", "GET $poolPage"),
             requests.toSet(),
         )
-        assertEquals(4, requests.size)
+        assertEquals(5, requests.size)
+    }
+
+    @Test
+    fun `no holders object and no holder list is a caution, not a pass and not a crash`() {
+        fullyChecked()
+        answers["/info"] = 200 to Fixtures.INFO
+        answers.remove("/top_holders")
+        val report = report(check())
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertNull(report.facts.top10HolderPct)
+        assertNull(report.facts.holderCount)
+        assertEquals("CoinGecko has no holder data for this token.", report.reasons.single { it.check == Check.TOP10 }.text)
+    }
+
+    @Test
+    fun `a main pool page that is a 404 is a caution about locked liquidity`() {
+        fullyChecked()
+        answers[poolPage] = 404 to """{"error":"upstream_error","upstream_status":404}"""
+        val report = report(check())
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertNull(report.facts.lockedLiquidityPct)
+        assertEquals(
+            "Sniff couldn't read its main pool, so it doesn't know if the liquidity is locked.",
+            report.reasons.single { it.check == Check.LOCKED }.text,
+        )
+        // A pool page that answers but has no lock figure says so in other words.
+        answers[poolPage] = 200 to Fixtures.POOL_PAGE_LOCK_UNKNOWN
+        assertEquals(
+            "CoinGecko doesn't say whether the liquidity in its main pool is locked.",
+            report(check()).reasons.single { it.check == Check.LOCKED }.text,
+        )
+    }
+
+    @Test
+    fun `a rate limit on the optional calls still gives a report that says so`() {
+        fullyChecked()
+        answers["/top_holders"] = 429 to """{"error":"rate_limited"}"""
+        answers[poolPage] = 429 to """{"error":"rate_limited"}"""
+        val report = report(check())
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertTrue(report.facts.rateLimited)
+        assertTrue(report.notes.contains(VerdictRules.RATE_LIMITED_NOTE))
+        // The info answer still carries a top 10 figure, pools included. No number is made up from it.
+        assertEquals(ReasonTone.GOOD, report.reasons.single { it.check == Check.TOP10 }.tone)
+        assertEquals(ReasonTone.UNKNOWN, report.reasons.single { it.check == Check.BIGGEST_WALLET }.tone)
+    }
+
+    @Test
+    fun `an unlisted token is looked up by ticker and a listed coin with that ticker is a red flag`() {
+        fullyChecked()
+        answers["/info"] = 200 to Fixtures.INFO_UNLISTED_BONK
+        answers[""] = 200 to """{"data":{"attributes":{"name":"Bonk Inu","symbol":"BONK","coingecko_coin_id":null,"total_reserve_in_usd":"90000"}}}"""
+        // The real answer the live proxy gave for this search on 10 December 2026.
+        answers["/api/search"] = 200 to javaClass.getResourceAsStream("/live/verdict/search-bonk.json")!!.bufferedReader().use { it.readText() }
+        val report = report(check())
+        assertTrue(requests.contains("GET /api/search"))
+        assertTrue(queries.contains("query=BONK"))
+        assertEquals(Verdict.DANGER, report.verdict)
+        val ticker = report.reasons.single { it.check == Check.TICKER }
+        assertEquals(ReasonTone.BAD, ticker.tone)
+        assertTrue(ticker.text, Regex("CoinGecko lists a different coin as BONK \\(Bonk, rank #\\d+\\)\\. This contract isn't it\\.").matches(ticker.text))
+
+        // If the search fails, the check is named as not run. It is not a red flag and not a clear.
+        answers["/api/search"] = 502 to """{"error":"upstream_error"}"""
+        assertEquals(ReasonTone.UNKNOWN, report(check()).reasons.single { it.check == Check.TICKER }.tone)
     }
 
     @Test
@@ -135,24 +220,24 @@ class TokenCheckerTest {
     }
 
     @Test
-    fun `missing pool data gives careful with not enough data, never safe`() {
+    fun `missing pool data gives caution with not enough data, never a pass`() {
         answers["/pools"] = 502 to """{"error":"upstream_error"}"""
         answers[""] = 404 to """{"error":"upstream_error"}"""
         val report = report(check())
-        assertEquals(Verdict.CAREFUL, report.verdict)
-        assertFalse(report.enoughData)
+        assertEquals(Verdict.CAUTION, report.verdict)
         assertEquals("Bonk", report.facts.name)
+        assertEquals(ReasonTone.UNKNOWN, report.reasons.single { it.check == Check.LIQUIDITY }.tone)
         assertTrue(report.reasons.any { it.text.startsWith("Not enough data") })
     }
 
     @Test
-    fun `a token with no pools is careful`() {
+    fun `a token with no pools is danger, because there is nowhere to sell it`() {
         answers["/info"] = 200 to Fixtures.INFO_UNLISTED
         answers[""] = 200 to """{"data":{"attributes":{"name":"Moon Pup","symbol":"MPUP","coingecko_coin_id":null}}}"""
         answers["/pools"] = 200 to Fixtures.POOLS_EMPTY
         val report = report(check())
-        assertEquals(Verdict.CAREFUL, report.verdict)
-        assertTrue(report.reasons.any { it.text.contains("no trading pool") })
+        assertEquals(Verdict.DANGER, report.verdict)
+        assertEquals("We found no trading pool for this token, so there may be no way to sell it.", report.reasons.first().text)
     }
 
     @Test

@@ -10,8 +10,8 @@ class HapticMapTest {
 
     @Test
     fun `each verdict has its own effect`() {
-        assertEquals(HapticEvent.VERDICT_NORMAL, HapticMap.forVerdict(Verdict.SAFE))
-        assertEquals(HapticEvent.VERDICT_CAREFUL, HapticMap.forVerdict(Verdict.CAREFUL))
+        assertEquals(HapticEvent.VERDICT_NORMAL, HapticMap.forVerdict(Verdict.PASS))
+        assertEquals(HapticEvent.VERDICT_CAREFUL, HapticMap.forVerdict(Verdict.CAUTION))
         assertEquals(HapticEvent.VERDICT_DANGER, HapticMap.forVerdict(Verdict.DANGER))
         assertEquals(Verdict.entries.size, Verdict.entries.map(HapticMap::forVerdict).toSet().size)
     }

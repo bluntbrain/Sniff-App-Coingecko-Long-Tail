@@ -116,7 +116,7 @@ class CheckViewModel : ViewModel() {
             val sentence = explainer.explain(report)
             _state.update { if (it.report === report) it.copy(sentence = sentence) else it }
         }
-        if (report.verdict != Verdict.SAFE) {
+        if (report.verdict != Verdict.PASS) {
             launch {
                 val found = alternatives.find(exclude = report.facts.address, network = report.facts.network)
                 _state.update { if (it.report === report) it.copy(alternatives = found) else it }

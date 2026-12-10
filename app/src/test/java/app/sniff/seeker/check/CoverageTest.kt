@@ -53,11 +53,17 @@ class CoverageTest {
         assertEquals(37.5537, facts.top10HolderPct!!, 0.5)
         assertTrue(facts.topHolders.isNotEmpty())
         assertTrue(facts.priceChange24hPct != null)
-        assertEquals(Verdict.SAFE, report.verdict)
-        assertEquals(4, client.asked.size)
+        assertEquals(5, client.asked.size)
         assertNull(Coverage.holdersGap(facts))
         assertNull(Coverage.dipGap(facts))
-        assertEquals("Checked on Ethereum: pool money, age, trading and top holders.", Coverage.summary(report))
+        // The spec's rule: pool money under 2% of market cap is a red flag, on a big listed token too.
+        assertEquals(Verdict.DANGER, report.verdict)
+        assertEquals("1 red flag in 10 of 12 checks. One is enough. Not run: mint and freeze control and developer wallet.", report.headline)
+        assertEquals(
+            "Its pools hold about \$11.9M, only 0.8% of its \$1.5B market cap. Holders couldn't sell much without moving the price.",
+            report.reasons.first().text,
+        )
+        assertTrue(report.reasons.any { it.text == "Top 10 wallets excluding identified pools: 37.6%. That's a lot in few hands." })
         assertTrue(DipCheck.of(facts).level != DipLevel.UNKNOWN)
     }
 
@@ -66,10 +72,17 @@ class CoverageTest {
         val (report, _) = check("eth", wbtc, "eth-wbtc", holders = true)
         assertEquals("Wrapped BTC", report.facts.name)
         assertEquals("eth", report.facts.network)
-        // Over half sits in the top 10 wallets, but it is a big listed token, so that is a note and not a mark against it.
-        assertTrue(report.facts.top10HolderPct!! >= VerdictRules.TOP10_CAREFUL_PCT)
-        assertTrue(VerdictRules.isBigListed(report.facts))
-        assertEquals(Verdict.SAFE, report.verdict)
+        // Over half sits in ten wallets that are not pools CoinGecko identifies. Being big and listed no longer excuses that.
+        assertTrue(report.facts.top10HolderPct!! >= VerdictRules.TOP10_RED_PCT)
+        assertEquals(Verdict.DANGER, report.verdict)
+        val texts = report.reasons.filter { it.tone == ReasonTone.BAD }.map { it.text }
+        assertEquals(
+            listOf(
+                "Top 10 wallets excluding identified pools: 54.4%. A few wallets could crash the price by selling.",
+                "One wallet that isn't an identified pool holds 31%. It could crash the price alone.",
+            ),
+            texts,
+        )
     }
 
     @Test
@@ -78,16 +91,19 @@ class CoverageTest {
         val facts = report.facts
         assertEquals("tron", facts.network)
         assertFalse(Coverage.of("tron").holders)
-        // Three calls, not four: no top_holders request on this chain.
-        assertEquals(3, client.asked.size)
+        // No top_holders request on this chain: info, token, pools and the main pool's page.
+        assertEquals(4, client.asked.size)
         assertTrue(client.asked.none { it.endsWith("/top_holders") })
         assertNull(facts.top10HolderPct)
         assertEquals("Top holders aren't in CoinGecko's data for this chain.", Coverage.holdersGap(facts))
-        // The verdict is not marked down for the missing part, and it says the part did not run.
-        assertEquals(Verdict.SAFE, report.verdict)
+        // The missing part is named as not run. It is never read as a pass or as zero.
         assertTrue(report.enoughData)
-        assertEquals("Checked on Tron: pool money, age and trading. Not checked, no data: top holders.", Coverage.summary(report))
-        assertTrue(report.reasons.none { it.tone == ReasonTone.BAD || it.tone == ReasonTone.WARN })
+        assertEquals(
+            "1 red flag in 8 of 12 checks. One is enough. Not run: top 10 wallets, biggest wallet, mint and freeze control and developer wallet.",
+            report.headline,
+        )
+        assertEquals("Top holders aren't in CoinGecko's data for this chain.", report.reasons.single { it.check == Check.TOP10 }.text)
+        assertEquals(ReasonTone.UNKNOWN, report.reasons.single { it.check == Check.BIGGEST_WALLET }.tone)
         // What CoinGecko really sends for holders on Tron: an empty answer, which reads as no data.
         assertNull(TokenParser.parseHolders(live("tron-usdt-top-holders.json")))
     }
@@ -111,11 +127,10 @@ class CoverageTest {
         val noPools = TokenFacts("x", network = "base", poolCount = 0)
         assertEquals("CoinGecko shows no trading pool for this token, so there are no price moves to read.", Coverage.dipGap(noPools))
         val judged = VerdictRules.judge(noPools, now)
-        assertEquals("Checked on Base: pool money. Not checked, no data: age, trading and top holders.", Coverage.summary(judged))
+        assertTrue(judged.headline, judged.headline.startsWith("1 red flag in 2 of 12 checks. One is enough. Not run: top 10 wallets, biggest wallet,"))
 
         val nothing = VerdictRules.judge(TokenFacts("x", network = "eth"), now)
         assertFalse(nothing.enoughData)
-        assertEquals("Not enough data: CoinGecko had none of the numbers Sniff checks for this token on Ethereum.", Coverage.summary(nothing))
 
         for (text in listOf(Coverage.HOLDERS_NOT_ON_CHAIN, Coverage.HOLDERS_NOT_FOR_TOKEN, Coverage.HOLDERS_NOT_CHECKED, Coverage.NO_POOLS)) {
             assertFalse(Regex("\\b\\d{3}\\b|null|error|exception", RegexOption.IGNORE_CASE).containsMatchIn(text))

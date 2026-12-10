@@ -153,10 +153,48 @@ class ScreenshotTest {
             ResultScreen(report = report, onBack = {}, onOpenAttribution = {})
         }
     }
+
+    /** One of the four tokens the verdict rebuild was checked on, from the saved real answers. */
+    private fun verdictShot(name: String, network: String, address: String, prefix: String, dark: Boolean = false) {
+        val base = "/api/onchain/networks/$network/tokens/$address"
+        val files = mapOf(
+            "$base/info" to live("verdict/$prefix-info.json"),
+            base to live("verdict/$prefix-token.json"),
+            "$base/pools" to live("verdict/$prefix-pools.json"),
+            "$base/top_holders" to live("verdict/$prefix-top_holders.json"),
+        )
+        val poolPage = live("verdict/$prefix-pool.json")
+        val client = ProxyClient { path, _ ->
+            when {
+                path in files -> ProxyResponse(200, files.getValue(path))
+                path.startsWith("/api/onchain/networks/$network/pools/") -> ProxyResponse(200, poolPage)
+                else -> ProxyResponse(404, "{}")
+            }
+        }
+        val outcome = runBlocking {
+            TokenChecker(client, now = { Instant.parse("2026-12-10T14:40:00Z") }).checkOn(network, address)
+        }
+        val report = (outcome as CheckOutcome.Found).report
+        shot(name, dark) { ResultScreen(report = report, onBack = {}, onOpenAttribution = {}) }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERY_TALL)
+    fun resultDangerCirBtc() = verdictShot("6-result-danger-cirbtc", "arc", "0x171a4217b86a807a64eb94757db6849fb4bdbaa0", "cirbtc")
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERY_TALL)
+    fun resultDangerCirBtcDark() =
+        verdictShot("6-result-danger-cirbtc-dark", "arc", "0x171a4217b86a807a64eb94757db6849fb4bdbaa0", "cirbtc", dark = true)
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERY_TALL)
+    fun resultPassClaudia() = verdictShot("7-result-pass-claudia", "solana", "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM", "claudia")
 }
 
 private const val PHONE = "w360dp-h800dp-xxhdpi"
 private const val TALL = "w360dp-h2300dp-xxhdpi"
+private const val VERY_TALL = "w360dp-h3400dp-xxhdpi"
 private const val SMALL = "w360dp-h640dp-xxhdpi"
 private const val WIDE = "w412dp-h915dp-420dpi"
 private const val SMALLEST = "w360dp-h568dp-xxhdpi"

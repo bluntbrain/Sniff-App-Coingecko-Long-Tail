@@ -22,6 +22,17 @@ object TokenParser {
         /** Only in the info response. */
         val holderCount: Long? = null,
         val top10HolderPct: Double? = null,
+        val priceUsd: Double? = null,
+        val marketCapUsd: Double? = null,
+        val fdvUsd: Double? = null,
+        val coinId: String? = null,
+        val honeypot: Honeypot? = null,
+        val mintAuthority: String? = null,
+        val freezeAuthority: String? = null,
+        val developerAddress: String? = null,
+        val developerHoldingPct: Double? = null,
+        val launchpadGraduated: Boolean? = null,
+        val launchpadProgressPct: Double? = null,
     )
 
     data class HoldersPart(
@@ -47,6 +58,12 @@ object TokenParser {
         val topPoolPriceChange1hPct: Double? = null,
         val topPoolVolume1hUsd: Double? = null,
         val topPoolVolume24hUsd: Double? = null,
+        /** The address of every pool returned. Used to take pools out of the holder list. */
+        val poolAddresses: Set<String> = emptySet(),
+        /** The first pool where the token is the base coin, or the first pool of all. */
+        val mainPoolAddress: String? = null,
+        /** The biggest pool's share of the pool money in this list, in percent. */
+        val biggestPoolSharePct: Double? = null,
     )
 
     fun parseToken(body: String): TokenPart? {
@@ -64,8 +81,65 @@ object TokenParser {
             top10HolderPct = attrs.optJSONObject("holders")
                 ?.optJSONObject("distribution_percentage")
                 ?.let { percent(it, "top_10") },
+            priceUsd = money(attrs, "price_usd"),
+            marketCapUsd = money(attrs, "market_cap_usd"),
+            fdvUsd = money(attrs, "fdv_usd"),
+            coinId = text(attrs, "coingecko_coin_id"),
+            honeypot = honeypot(attrs),
+            mintAuthority = text(attrs, "mint_authority")?.lowercase(),
+            freezeAuthority = text(attrs, "freeze_authority")?.lowercase(),
+            developerAddress = text(attrs, "developer_address"),
+            developerHoldingPct = percent(attrs, "developer_holding_percentage"),
+            launchpadGraduated = attrs.optJSONObject("launchpad_details")
+                ?.let { if (it.isNull("completed")) null else it.opt("completed") as? Boolean },
+            launchpadProgressPct = attrs.optJSONObject("launchpad_details")?.let { percent(it, "graduation_percentage") },
         )
     }
+
+    /** CoinGecko sends true, false, "yes", "no" or "unknown". A missing field is null, not "no". */
+    private fun honeypot(attrs: JSONObject): Honeypot? {
+        if (!attrs.has("is_honeypot") || attrs.isNull("is_honeypot")) return null
+        return when (attrs.opt("is_honeypot").toString().trim().lowercase()) {
+            "true", "yes" -> Honeypot.YES
+            "false", "no" -> Honeypot.NO
+            else -> Honeypot.UNKNOWN
+        }
+    }
+
+    /**
+     * Reads `/pools/{pool}`: the share of the pool's liquidity that is locked.
+     * [readable] is false when the body is not a pool at all.
+     */
+    data class PoolDetail(val readable: Boolean, val lockedLiquidityPct: Double?)
+
+    fun parsePoolDetail(body: String): PoolDetail {
+        val attrs = attributes(body) ?: return PoolDetail(readable = false, lockedLiquidityPct = null)
+        return PoolDetail(readable = true, lockedLiquidityPct = percent(attrs, "locked_liquidity_percentage"))
+    }
+
+    /**
+     * Reads the proxy's `/api/search` answer. Returns the best-ranked coin whose ticker is
+     * exactly [symbol], or a result with none. Null if the body is unusable.
+     */
+    fun parseTickerSearch(body: String, symbol: String): TickerSearch? {
+        val coins = try {
+            JSONObject(body).optJSONArray("coins") ?: return null
+        } catch (e: JSONException) {
+            return null
+        }
+        val wanted = plainTicker(symbol)
+        val same = (0 until coins.length()).mapNotNull { i ->
+            val coin = coins.optJSONObject(i) ?: return@mapNotNull null
+            val id = text(coin, "id") ?: return@mapNotNull null
+            val rank = number(coin, "market_cap_rank")?.toInt()?.takeIf { it > 0 } ?: return@mapNotNull null
+            if (text(coin, "symbol")?.let(::plainTicker) != wanted) return@mapNotNull null
+            ListedCoin(id = id, name = text(coin, "name"), rank = rank)
+        }.minByOrNull { it.rank }
+        return TickerSearch(same)
+    }
+
+    /** "$WIF" and "wif" are the same ticker. */
+    fun plainTicker(symbol: String): String = symbol.trim().removePrefix("$").lowercase()
 
     /** Reads `/tokens/{address}/top_holders`. Null if the body is unusable or lists nobody. */
     fun parseHolders(body: String): HoldersPart? {
@@ -120,6 +194,9 @@ object TokenParser {
             topPoolPriceChange1hPct = topChange?.let { number(it, "h1") },
             topPoolVolume1hUsd = topVolume?.let { money(it, "h1") },
             topPoolVolume24hUsd = topVolume?.let { money(it, "h24") },
+            poolAddresses = pools.mapNotNull { p -> p.optJSONObject("attributes")?.let { text(it, "address") } }.toSet(),
+            mainPoolAddress = attrs.firstOrNull()?.let { text(it, "address") },
+            biggestPoolSharePct = reserves.sum().takeIf { it > 0 }?.let { reserves.max() / it * 100 },
         )
     }
 
@@ -170,6 +247,7 @@ object TokenParser {
         token: TokenPart?,
         pools: PoolsPart?,
         holders: HoldersPart? = null,
+        pool: PoolDetail? = null,
     ) = TokenFacts(
         address = address,
         name = info?.name ?: token?.name,
@@ -186,7 +264,23 @@ object TokenParser {
         poolsAreQuoteSideOnly = pools?.quoteSideOnly == true,
         top10HolderPct = holders?.top10Pct ?: info?.top10HolderPct,
         holderCount = info?.holderCount,
-        topHolders = holders?.holders.orEmpty().take(5),
+        topHolders = holders?.holders.orEmpty().take(10),
+        priceUsd = token?.priceUsd,
+        marketCapUsd = token?.marketCapUsd,
+        fdvUsd = token?.fdvUsd,
+        coinId = info?.coinId ?: token?.coinId,
+        honeypot = info?.honeypot,
+        mintAuthority = info?.mintAuthority,
+        freezeAuthority = info?.freezeAuthority,
+        developerAddress = info?.developerAddress,
+        developerHoldingPct = info?.developerHoldingPct,
+        launchpadGraduated = info?.launchpadGraduated,
+        launchpadProgressPct = info?.launchpadProgressPct,
+        poolAddresses = pools?.poolAddresses.orEmpty(),
+        mainPoolAddress = pools?.mainPoolAddress,
+        biggestPoolSharePct = pools?.biggestPoolSharePct,
+        lockedLiquidityPct = pool?.lockedLiquidityPct,
+        mainPoolUnreadable = pools?.mainPoolAddress != null && pool?.readable != true,
     )
 
     private fun attributes(body: String): JSONObject? = try {

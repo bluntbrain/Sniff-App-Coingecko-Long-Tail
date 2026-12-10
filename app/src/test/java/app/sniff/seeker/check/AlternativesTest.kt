@@ -98,8 +98,8 @@ class AlternativesTest {
         val picked = Alternatives.pick(live("trending-pools.json"), exclude = a, now = now)
         assertTrue(picked.size in 1..Alternatives.MAX)
         picked.forEach {
-            assertTrue(it.liquidityUsd >= VerdictRules.LIQUIDITY_CAREFUL_USD)
-            assertTrue(Duration.between(it.poolCreatedAt, now) >= VerdictRules.AGE_CAREFUL)
+            assertTrue(it.liquidityUsd >= Alternatives.MIN_LIQUIDITY_USD)
+            assertTrue(Duration.between(it.poolCreatedAt, now) >= Alternatives.MIN_AGE)
             assertTrue(SolanaAddress.isValid(it.address))
             assertFalse(it.name.contains("/"))
         }
@@ -132,9 +132,9 @@ class AlternativesTest {
         assertEquals(picked.sortedByDescending { it.liquidityUsd }, picked)
         assertEquals(picked.size, picked.map { it.address }.toSet().size)
         picked.forEach {
-            assertTrue(it.liquidityUsd >= VerdictRules.LIQUIDITY_CAREFUL_USD)
-            assertTrue(Duration.between(it.poolCreatedAt, now) >= VerdictRules.AGE_CAREFUL)
-            assertTrue(it.volume24hUsd!! >= VerdictRules.VOLUME_CAREFUL_USD)
+            assertTrue(it.liquidityUsd >= Alternatives.MIN_LIQUIDITY_USD)
+            assertTrue(Duration.between(it.poolCreatedAt, now) >= Alternatives.MIN_AGE)
+            assertTrue(it.volume24hUsd!! >= Alternatives.MIN_VOLUME_USD)
             assertTrue(SolanaAddress.isValid(it.address))
         }
     }

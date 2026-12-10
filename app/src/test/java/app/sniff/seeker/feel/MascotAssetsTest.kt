@@ -20,10 +20,10 @@ class MascotAssetsTest {
 
     @Test
     fun `each verdict has a mood, and thin data has its own`() {
-        assertEquals(MascotState.NORMAL, MascotAssets.forVerdict(Verdict.SAFE, enoughData = true))
-        assertEquals(MascotState.CAREFUL, MascotAssets.forVerdict(Verdict.CAREFUL, enoughData = true))
+        assertEquals(MascotState.NORMAL, MascotAssets.forVerdict(Verdict.PASS, enoughData = true))
+        assertEquals(MascotState.CAREFUL, MascotAssets.forVerdict(Verdict.CAUTION, enoughData = true))
         assertEquals(MascotState.DANGER, MascotAssets.forVerdict(Verdict.DANGER, enoughData = true))
-        assertEquals(MascotState.NO_DATA, MascotAssets.forVerdict(Verdict.CAREFUL, enoughData = false))
+        assertEquals(MascotState.NO_DATA, MascotAssets.forVerdict(Verdict.CAUTION, enoughData = false))
     }
 
     @Test

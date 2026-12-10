@@ -111,8 +111,10 @@ class LiveShapeTest {
             TokenParser.parsePools(pools, wsol),
         )
         val report = VerdictRules.judge(facts, now)
-        assertEquals(Verdict.SAFE, report.verdict)
-        assertNull(report.note)
+        // No holder list was given here, so it cannot pass. Nothing about the other coin makes it a red flag.
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertTrue(report.reasons.none { it.tone == ReasonTone.BAD })
+        assertFalse(report.notes.contains(VerdictRules.QUOTE_SIDE_NOTE))
         assertFalse(report.reasons.any { it.text.contains("fell") })
         assertTrue(report.reasons.any { it.text.contains("$16.1B") })
     }
@@ -128,7 +130,7 @@ class LiveShapeTest {
         assertNull(part.topPoolPriceChange24hPct)
 
         val report = VerdictRules.judge(TokenParser.facts(wsol, null, TokenParser.parseToken(token), part), now)
-        assertEquals(VerdictRules.QUOTE_SIDE_NOTE, report.note)
+        assertTrue(report.notes.contains(VerdictRules.QUOTE_SIDE_NOTE))
         assertFalse(report.reasons.any { it.text.contains("fell") })
     }
 
@@ -151,9 +153,10 @@ class LiveShapeTest {
         assertNull(facts.name)
         assertEquals(false, facts.listedOnCoinGecko)
         val report = VerdictRules.judge(facts, now)
-        assertEquals(Verdict.CAREFUL, report.verdict)
+        assertEquals(Verdict.CAUTION, report.verdict)
         assertFalse(report.enoughData)
-        assertEquals(4, report.reasons.count { it.text.startsWith("Not enough data") })
+        assertTrue(report.reasons.none { it.tone == ReasonTone.GOOD })
+        assertTrue(report.headline.contains("Not run: top 10 wallets, biggest wallet,"))
     }
 
     @Test
