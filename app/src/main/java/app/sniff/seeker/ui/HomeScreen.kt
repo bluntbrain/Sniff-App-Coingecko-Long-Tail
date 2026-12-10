@@ -9,6 +9,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import app.sniff.seeker.check.Example
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -61,6 +72,24 @@ import app.sniff.seeker.ui.theme.Biscuit
 import app.sniff.seeker.ui.theme.SniffTheme
 import app.sniff.seeker.wallet.WalletMessages
 
+/** Test tags for the entry screen, so a test can measure that it fits without scrolling. */
+object HomeTags {
+    const val MASCOT = "home-mascot"
+    const val FIELD = "home-field"
+    const val PASTE = "home-paste"
+    const val SCAN = "home-scan"
+    const val CHECK = "home-check"
+    const val EXAMPLE = "home-example"
+    const val EXPLORE = "home-explore"
+    const val WALLET = "home-wallet"
+    const val ATTRIBUTION = "home-attribution"
+}
+
+/**
+ * The entry screen. It fits one screen and does not scroll: the mascot takes whatever
+ * height is left over, so it is big on a tall phone and smaller on a short one. While
+ * the keyboard is up only the address card is kept, so the Check button stays in view.
+ */
 @Composable
 fun HomeScreen(
     state: CheckUiState,
@@ -69,6 +98,7 @@ fun HomeScreen(
     onPaste: () -> Unit,
     onScan: () -> Unit,
     onExplore: () -> Unit,
+    onTryExample: () -> Unit,
     onPickNetwork: (NetworkHit) -> Unit,
     onCheck: () -> Unit,
     onOpenWallet: () -> Unit,
@@ -76,6 +106,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = Biscuit.colors
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val choices = state.choices
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -86,10 +118,9 @@ fun HomeScreen(
             modifier = Modifier
                 .widthIn(max = 440.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -101,96 +132,200 @@ fun HomeScreen(
                     text = walletAddress?.let(WalletMessages::shortAddress) ?: "Connect wallet",
                     description = if (walletAddress == null) "Connect wallet" else "Wallet connected. Open wallet.",
                     onClick = onOpenWallet,
+                    modifier = Modifier.testTag(HomeTags.WALLET),
                 )
             }
 
-            when {
-                state.loading -> MascotLoop(MascotState.LOADING, fallback = R.drawable.sniff_sniffing)
-                state.problem != null ->
-                    MascotLoop(MascotAssets.forProblem(state.problem.kind), fallback = R.drawable.sniff_tilt)
-                else -> MascotLoop(MascotState.IDLE, fallback = R.drawable.sniff_nose_up)
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            // The flexible middle: the mascot, or the chain chooser when an address is on several chains.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = if (state.loading) "Sniffing…" else "Before you ape,\nsniff it.",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = colors.text,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = if (state.loading) {
-                        "Checking this token's pools and trading. This takes a few seconds."
-                    } else {
-                        "Paste a token address from Solana, Ethereum or another chain and Sniff will check the basics."
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.muted,
-                    textAlign = TextAlign.Center,
-                )
-                if (state.loading) LoadingDots(color = colors.primary)
-            }
-
-            state.problem?.let { ProblemNote(it) }
-
-            state.choices?.let { hits ->
-                StickerCard(fill = colors.carefulSoft) {
-                    Text(
-                        "This address is a token on ${hits.size} chains",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.text,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "The same address can be a different token on each chain. Pick the one you mean.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.muted,
-                    )
-                    hits.take(NetworkChoice.MAX).forEach { hit ->
-                        Spacer(Modifier.height(12.dp))
-                        BiscuitButton(
-                            text = NetworkChoice.label(hit),
-                            onClick = { onPickNetwork(hit) },
-                            enabled = !state.loading,
-                            primary = false,
-                        )
+                if (choices != null) {
+                    // A list of up to eight chains cannot always fit, so this card alone scrolls inside its space.
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        ChainChooser(choices, enabled = !state.loading, onPickNetwork, onOpenAttribution)
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Attribution(onOpenAttribution)
+                } else if (!typing) {
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val height = minOf(maxHeight, MASCOT_MAX)
+                        if (height >= MASCOT_MIN) {
+                            val mascot = Modifier.testTag(HomeTags.MASCOT)
+                            when {
+                                state.loading ->
+                                    MascotLoop(MascotState.LOADING, R.drawable.sniff_sniffing, mascot, height)
+                                state.problem != null -> MascotLoop(
+                                    MascotAssets.forProblem(state.problem.kind),
+                                    R.drawable.sniff_tilt,
+                                    mascot,
+                                    height,
+                                )
+                                else -> MascotLoop(MascotState.IDLE, R.drawable.sniff_nose_up, mascot, height)
+                            }
+                        }
+                    }
                 }
             }
 
-            StickerCard {
-                Text("Token address", style = MaterialTheme.typography.titleLarge, color = colors.text)
-                Spacer(Modifier.height(10.dp))
+            if (!typing && choices == null) {
+                if (state.problem != null) {
+                    ProblemNote(state.problem, compact = true)
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    ) {
+                        Text(
+                            text = if (state.loading) "Sniffing…" else "Before you ape, sniff it.",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = colors.text,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = if (state.loading) {
+                                "Checking pools and trading. A few seconds."
+                            } else {
+                                "Paste a token address from any chain."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.muted,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (state.loading) LoadingDots(color = colors.primary)
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sticker(fill = colors.surface, outline = colors.outline, radius = 24.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 AddressField(
                     value = state.input,
                     onValueChange = onInputChange,
                     onDone = onCheck,
+                    onPaste = onPaste,
                     enabled = !state.loading,
                 )
-                Spacer(Modifier.height(14.dp))
-                BiscuitButton(
-                    text = if (state.loading) "Sniffing…" else "Check",
-                    onClick = onCheck,
-                    enabled = !state.loading && state.input.isNotEmpty(),
-                )
-                Spacer(Modifier.height(12.dp))
-                BiscuitButton("Paste", onClick = onPaste, enabled = !state.loading, primary = false)
-                Spacer(Modifier.height(12.dp))
-                BiscuitButton("Scan QR code", onClick = onScan, enabled = !state.loading, primary = false)
-                Spacer(Modifier.height(12.dp))
-                BiscuitButton("Explore trending tokens", onClick = onExplore, enabled = !state.loading, primary = false)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BiscuitButton(
+                        "Scan QR",
+                        onClick = onScan,
+                        enabled = !state.loading,
+                        primary = false,
+                        modifier = Modifier.weight(1f).testTag(HomeTags.SCAN),
+                    )
+                    BiscuitButton(
+                        text = if (state.loading) "Sniffing…" else "Check",
+                        onClick = onCheck,
+                        enabled = !state.loading && state.input.isNotEmpty(),
+                        modifier = Modifier.weight(1.3f).testTag(HomeTags.CHECK),
+                    )
+                }
             }
 
-            Attribution(onOpenAttribution)
-            Spacer(Modifier.height(8.dp))
+            if (!typing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextLink(
+                        text = Example.LABEL,
+                        description = Example.DESCRIPTION,
+                        onClick = onTryExample,
+                        enabled = !state.loading,
+                        modifier = Modifier.testTag(HomeTags.EXAMPLE),
+                    )
+                    TextLink(
+                        text = "Explore trending",
+                        onClick = onExplore,
+                        enabled = !state.loading,
+                        modifier = Modifier.testTag(HomeTags.EXPLORE),
+                    )
+                }
+                Attribution(onOpenAttribution, Modifier.testTag(HomeTags.ATTRIBUTION))
+            }
         }
+    }
+}
+
+private val MASCOT_MAX = 280.dp
+private val MASCOT_MIN = 72.dp
+
+@Composable
+private fun ChainChooser(
+    hits: List<NetworkHit>,
+    enabled: Boolean,
+    onPickNetwork: (NetworkHit) -> Unit,
+    onOpenAttribution: () -> Unit,
+) {
+    val colors = Biscuit.colors
+    StickerCard(fill = colors.carefulSoft) {
+        Text(
+            "This address is a token on ${hits.size} chains",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.text,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "The same address can be a different token on each chain. Pick the one you mean.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.muted,
+        )
+        hits.take(NetworkChoice.MAX).forEach { hit ->
+            Spacer(Modifier.height(12.dp))
+            BiscuitButton(
+                text = NetworkChoice.label(hit),
+                onClick = { onPickNetwork(hit) },
+                enabled = enabled,
+                primary = false,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Attribution(onOpenAttribution)
+    }
+}
+
+/** A quiet text button with a full 48dp tap target. */
+@Composable
+private fun TextLink(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    description: String = text,
+) {
+    val colors = Biscuit.colors
+    val haptic = rememberHaptic()
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Button) {
+                haptic(HapticEvent.TAP)
+                onClick()
+            }
+            .semantics { contentDescription = description }
+            .alpha(if (enabled) 1f else 0.55f)
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.ExtraBold,
+                textDecoration = TextDecoration.Underline,
+            ),
+            color = colors.text,
+        )
     }
 }
 
@@ -199,6 +334,7 @@ private fun AddressField(
     value: String,
     onValueChange: (String) -> Unit,
     onDone: () -> Unit,
+    onPaste: () -> Unit,
     enabled: Boolean,
 ) {
     val colors = Biscuit.colors
@@ -209,7 +345,7 @@ private fun AddressField(
         enabled = enabled,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.text),
         cursorBrush = SolidColor(colors.primary),
-        maxLines = 3,
+        maxLines = 2,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
@@ -219,41 +355,77 @@ private fun AddressField(
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier
             .fillMaxWidth()
+            .testTag(HomeTags.FIELD)
             .semantics { contentDescription = "Token address" },
         decorationBox = { inner ->
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
                     .background(colors.surface2)
                     .border(2.dp, colors.outline, shape)
-                    .defaultMinSize(minHeight = 56.dp)
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .defaultMinSize(minHeight = 60.dp)
+                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (value.isEmpty()) {
-                    Text(
-                        "Paste the address here",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.muted,
-                    )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            "Token address",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.muted,
+                        )
+                    }
+                    inner()
                 }
-                inner()
+                Spacer(Modifier.width(8.dp))
+                PasteButton(onPaste, enabled)
             }
         },
     )
 }
 
+/** Sits inside the address box, so pasting is one tap right where the address goes. */
+@Composable
+private fun PasteButton(onClick: () -> Unit, enabled: Boolean) {
+    val colors = Biscuit.colors
+    val haptic = rememberHaptic()
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .testTag(HomeTags.PASTE)
+            .clip(shape)
+            .background(colors.surface)
+            .border(2.dp, colors.outline, shape)
+            .clickable(enabled = enabled, role = Role.Button) {
+                haptic(HapticEvent.TAP)
+                onClick()
+            }
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Paste", style = MaterialTheme.typography.titleMedium, color = colors.text)
+    }
+}
+
 /** A friendly note for a check that didn't work. Careful colours, not alarm colours. */
 @Composable
-fun ProblemNote(problem: CheckProblem, modifier: Modifier = Modifier) {
+fun ProblemNote(problem: CheckProblem, modifier: Modifier = Modifier, compact: Boolean = false) {
     val colors = Biscuit.colors
-    StickerCard(
-        fill = colors.carefulSoft,
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .sticker(fill = colors.carefulSoft, outline = colors.outline, radius = 24.dp)
+            .padding(if (compact) 14.dp else 20.dp)
+            .semantics { liveRegion = LiveRegionMode.Assertive },
     ) {
-        Text(problem.title, style = MaterialTheme.typography.titleLarge, color = colors.text)
-        Spacer(Modifier.height(6.dp))
+        Text(
+            problem.title,
+            style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+            color = colors.text,
+        )
+        Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
         Text(problem.body, style = MaterialTheme.typography.bodyMedium, color = colors.text)
     }
 }
@@ -269,7 +441,9 @@ fun Attribution(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClickLabel = "Open CoinGecko", onClick = onOpen)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .defaultMinSize(minHeight = 48.dp)
+            .wrapContentHeight()
+            .padding(horizontal = 12.dp),
     )
 }
 
@@ -287,7 +461,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
                 onClick()
             }
             .semantics { contentDescription = description }
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -298,11 +472,11 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 @Preview(name = "Home")
 @Composable
 private fun HomePreview() = SniffTheme(darkTheme = false) {
-    HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {}, {}, {})
+    HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Home, problem, dark")
 @Composable
 private fun HomeProblemPreview() = SniffTheme(darkTheme = true) {
-    HomeScreen(CheckUiState(input = "abc", problem = CheckMessages.badAddress()), null, {}, {}, {}, {}, {}, {}, {}, {})
+    HomeScreen(CheckUiState(input = "abc", problem = CheckMessages.badAddress()), null, {}, {}, {}, {}, {}, {}, {}, {}, {})
 }

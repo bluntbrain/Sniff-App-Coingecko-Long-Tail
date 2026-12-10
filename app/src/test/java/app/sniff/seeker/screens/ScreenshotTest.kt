@@ -66,6 +66,7 @@ class ScreenshotTest {
         onPaste = {},
         onScan = {},
         onExplore = {},
+        onTryExample = {},
         onPickNetwork = {},
         onCheck = {},
         onOpenWallet = {},
@@ -77,6 +78,22 @@ class ScreenshotTest {
 
     @Test
     fun homeDark() = shot("2-home-dark", dark = true) { Home() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = SMALL)
+    fun homeSmallLight() = shot("home-360x640-light", dark = false) { Home() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = SMALL)
+    fun homeSmallDark() = shot("home-360x640-dark", dark = true) { Home() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = WIDE)
+    fun homeWideLight() = shot("home-412x915-light", dark = false) { Home() }
+
+    @Test
+    @Config(sdk = [35], qualifiers = WIDE)
+    fun homeWideDark() = shot("home-412x915-dark", dark = true) { Home() }
 
     @Test
     fun onboardingLight() = shot("3-onboarding-light", dark = false) { OnboardingScreen(onDone = {}) }
@@ -126,3 +143,5 @@ class ScreenshotTest {
 
 private const val PHONE = "w360dp-h800dp-xxhdpi"
 private const val TALL = "w360dp-h2300dp-xxhdpi"
+private const val SMALL = "w360dp-h640dp-xxhdpi"
+private const val WIDE = "w412dp-h915dp-420dpi"

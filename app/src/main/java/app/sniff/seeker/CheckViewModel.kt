@@ -17,6 +17,7 @@ import app.sniff.seeker.check.HttpProxyClient
 import app.sniff.seeker.check.NetworkHit
 import app.sniff.seeker.check.TokenChecker
 import app.sniff.seeker.check.TokenReport
+import app.sniff.seeker.check.Example
 import app.sniff.seeker.check.Verdict
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -115,6 +116,9 @@ class CheckViewModel : ViewModel() {
         _state.update { CheckUiState(input = address) }
         check()
     }
+
+    /** Runs the check on the example token, so a first-time user sees a full result in one tap. */
+    fun tryExample() = checkAddress(Example.ADDRESS)
 
     /**
      * Checks text that came from outside the app: shared from another app or read from a

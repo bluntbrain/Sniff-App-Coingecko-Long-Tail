@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
                                 showExplore = true
                                 exploreViewModel.open()
                             },
+                            onTryExample = checkViewModel::tryExample,
                             onCheck = checkViewModel::check,
                             onOpenWallet = { showWallet = true },
                             onOpenAttribution = ::openCoinGecko,
