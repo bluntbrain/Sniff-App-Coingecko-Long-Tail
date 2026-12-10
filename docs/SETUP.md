@@ -48,8 +48,8 @@ Token data comes from the Sniff proxy at `https://sniff-api.netlify.app` (code i
 
 ## Checking a token
 
-- **Home.** Paste a Solana token address and tap Check. Pasting a link keeps only the address inside it.
-- **Share.** From another app, share text or a link and pick Sniff ("Sniff this token"). `AddressFinder.kt` finds the first 32-byte Solana address in the text.
+- **Home.** Paste a token address from any chain CoinGecko covers and tap Check. `Chain.kt` works out the chain. Pasting a link keeps only the address inside it.
+- **Share.** From another app, share text or a link and pick Sniff ("Sniff this token"). `AddressFinder.kt` finds the first 32-byte Solana address or 0x address in the text.
 - **Scan.** Scan QR code opens the back camera. Frames are decoded on the phone with ZXing. The camera permission is asked for on that screen only.
 - **Data.** The app makes four calls to the proxy for the address: token info, token totals, its pools and its top holders. It never calls CoinGecko directly.
 - **Verdict.** `app/src/main/java/app/sniff/seeker/check/VerdictRules.kt` turns the numbers into Looks normal, Careful or Looks dangerous with two to four reasons. The thresholds are constants at the top of that file.
@@ -96,7 +96,7 @@ The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app use
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 131 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 150 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
