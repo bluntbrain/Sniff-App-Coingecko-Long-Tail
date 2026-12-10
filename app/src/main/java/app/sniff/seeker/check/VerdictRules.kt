@@ -14,8 +14,9 @@ import java.util.Locale
  * - PASS means no red flag, no caution, and the main checks (who holds it, pool money) ran.
  *
  * Waived means the fact is there and would be a red flag on an ordinary token, but CoinGecko's own
- * data says this token is a kind where it is expected. There are two such cases and no others: a small
- * pool-to-market-cap share on a very large coin, and mint or freeze control on a stablecoin. A waived
+ * data says this token is a kind where it is expected. There are three such cases and no others: a small
+ * pool-to-market-cap share on a very large coin, mint or freeze control on a stablecoin, and unlocked
+ * liquidity in the main pool of a very large stablecoin. A waived
  * fact is shown with its number and its reason, never as clear, and it does not change the verdict.
  *
  * A check only speaks from a fact we have. A missing fact means the check did not run:
@@ -55,6 +56,13 @@ object VerdictRules {
         val liquidity = facts.liquidityUsd ?: return false
         return rank in 1..BIG_LISTED_MAX_RANK && liquidity >= BIG_LISTED_LIQUIDITY_USD
     }
+
+    /**
+     * A top-ranked stablecoin: big and listed by [isBigListed], and in CoinGecko's "Stablecoins"
+     * category. Its pools are filled by many market makers who do not lock what they add, so
+     * unlocked liquidity in its main pool is waived. Both signals must be known to be true.
+     */
+    fun isBigListedStablecoin(facts: TokenFacts): Boolean = isBigListed(facts) && facts.isStablecoin
 
     /** Locked liquidity in the main pool: 0 is a red flag, anything under this a caution. */
     const val LOCKED_CLEAR_PCT = 90.0
@@ -291,6 +299,11 @@ object VerdictRules {
             pct == null && (facts.mainPoolAddress == null || facts.mainPoolUnreadable) ->
                 caution(Check.LOCKED, "Sniff couldn't read its main pool, so it doesn't know if the liquidity is locked.")
             pct == null -> caution(Check.LOCKED, "CoinGecko doesn't say whether the liquidity in its main pool is locked.")
+            pct <= 0.0 && isBigListedStablecoin(facts) -> waived(
+                Check.LOCKED,
+                "None of the liquidity in its main pool is locked. CoinGecko classes this coin as a stablecoin and ranks it " +
+                    "#${facts.marketCapRank} by market cap. A stablecoin that big is traded by many market makers who don't lock their liquidity, so this isn't counted as a red flag.",
+            )
             pct <= 0.0 -> red(Check.LOCKED, "None of the liquidity in its main pool is locked. Whoever added it can take it out.")
             pct < LOCKED_CLEAR_PCT -> caution(Check.LOCKED, "Only ${percent(pct)}% of the liquidity in its main pool is locked.")
             else -> clear(Check.LOCKED, "${percent(pct)}% of the liquidity in its main pool is locked.")

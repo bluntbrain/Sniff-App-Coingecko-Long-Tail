@@ -31,7 +31,7 @@ Drawn the same way, by master, from answers saved from the live proxy on 10 Dece
 | File | Test in `ScreenshotTest.kt` | What it says |
 | --- | --- | --- |
 | `verdict-bonk-ratio-waived.png` | `resultWaivedRatioBonk` | Caution. One boxed row: "Waived: pool money against market cap, not counted". Pools $1.3M, 0.8% of a $165.6M market cap, CoinGecko rank #161 |
-| `verdict-usdc-solana-mint-freeze-waived.png` | `resultWaivedStablecoinUsdcSolana` | Danger, for one red flag: none of the main pool's liquidity is locked. Two boxed rows: mint and freeze control waived as a stablecoin, and the market cap ratio waived at rank #4 |
+| `verdict-usdc-solana-stablecoin-waived.png` | `resultWaivedStablecoinUsdcSolana` | Caution, two cautions and no red flags. Three boxed rows: mint and freeze control waived as a stablecoin, the market cap ratio waived at rank #4, and unlocked liquidity waived as a top 200 stablecoin. The picture ends partway through the third box |
 
 A waived row is a hollow ring in a boxed row. A check that did not run is a grey dot. Only a
 check that came back clear is green.

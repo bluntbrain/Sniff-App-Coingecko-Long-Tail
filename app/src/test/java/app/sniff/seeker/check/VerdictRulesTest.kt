@@ -305,8 +305,44 @@ class VerdictRulesTest {
         val risky = healthy().copy(mintAuthority = "Issuer1", coinPage = stable)
         assertEquals(Verdict.DANGER, judge(risky.copy(honeypot = Honeypot.YES)).verdict)
         assertEquals(Verdict.DANGER, judge(risky.copy(liquidityUsd = 5_000.0)).verdict)
-        assertEquals(Verdict.DANGER, judge(risky.copy(lockedLiquidityPct = 0.0)).verdict)
+        // Rank 4 with $500K in pools is a top-ranked stablecoin, so unlocked liquidity is waived for it too.
+        assertEquals(ReasonTone.WAIVED, judge(risky.copy(lockedLiquidityPct = 0.0)).of(Check.LOCKED).tone)
         assertEquals(Verdict.DANGER, judge(risky.copy(topHolders = holders(secondPct = 31.0))).verdict)
+    }
+
+    @Test
+    fun `unlocked liquidity is waived only for a stablecoin in CoinGecko's top 200, and is a red flag for everything else`() {
+        val stable = listOf("Stablecoins")
+        val usd = healthy().copy(liquidityUsd = 300_000_000.0, lockedLiquidityPct = 0.0, coinPage = CoinPage(4, stable))
+        val report = judge(usd)
+        assertEquals(ReasonTone.WAIVED, report.of(Check.LOCKED).tone)
+        assertEquals(
+            "None of the liquidity in its main pool is locked. CoinGecko classes this coin as a stablecoin and ranks it #4 by market cap. " +
+                "A stablecoin that big is traded by many market makers who don't lock their liquidity, so this isn't counted as a red flag.",
+            report.of(Check.LOCKED).text,
+        )
+        assertEquals(Verdict.PASS, report.verdict)
+        assertEquals("No red flags in 12 of 12 checks. Waived: locked liquidity.", report.headline)
+
+        fun locked(facts: TokenFacts) = judge(facts).of(Check.LOCKED).tone
+        // The same top 200 line as the market cap ratio.
+        assertEquals(ReasonTone.WAIVED, locked(usd.copy(coinPage = CoinPage(200, stable))))
+        assertEquals(ReasonTone.BAD, locked(usd.copy(coinPage = CoinPage(201, stable))))
+        // A top 200 coin that is not a stablecoin, a stablecoin with no rank, and no coin page at all.
+        assertEquals(ReasonTone.BAD, locked(usd.copy(coinPage = CoinPage(4, listOf("Meme")))))
+        assertEquals(ReasonTone.BAD, locked(usd.copy(coinPage = CoinPage(null, stable))))
+        assertEquals(ReasonTone.BAD, locked(usd.copy(coinPage = null)))
+        assertEquals(Verdict.DANGER, judge(usd.copy(coinPage = null)).verdict)
+        // Not listed, pools under the floor, or no pool money figure: not big, so nothing is waived.
+        assertEquals(ReasonTone.BAD, locked(usd.copy(coinId = null)))
+        assertEquals(ReasonTone.BAD, locked(usd.copy(liquidityUsd = 249_999.0)))
+        assertEquals(ReasonTone.BAD, locked(usd.copy(liquidityUsd = null)))
+        // The cautions are not waived: partly locked or unknown stays a caution.
+        assertEquals(ReasonTone.WARN, locked(usd.copy(lockedLiquidityPct = 40.0)))
+        assertEquals(ReasonTone.WARN, locked(usd.copy(lockedLiquidityPct = null)))
+        // And it excuses nothing else.
+        assertEquals(Verdict.DANGER, judge(usd.copy(honeypot = Honeypot.YES)).verdict)
+        assertEquals(Verdict.DANGER, judge(usd.copy(topHolders = holders(secondPct = 31.0))).verdict)
     }
 
     @Test

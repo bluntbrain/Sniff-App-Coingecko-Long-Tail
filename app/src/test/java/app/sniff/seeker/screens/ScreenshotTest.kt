@@ -200,11 +200,11 @@ class ScreenshotTest {
     fun resultWaivedRatioBonk() =
         verdictShot("verdict-bonk-ratio-waived", "solana", "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "bonk")
 
-    /** Mint and freeze control waived for a coin CoinGecko classes as a stablecoin. Kept in docs/screenshots/verdict. */
+    /** Mint and freeze, unlocked liquidity and the ratio waived for a top-ranked stablecoin. Kept in docs/screenshots/verdict. */
     @Test
     @Config(sdk = [35], qualifiers = VERDICT_TOP)
     fun resultWaivedStablecoinUsdcSolana() =
-        verdictShot("verdict-usdc-solana-mint-freeze-waived", "solana", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "usdc-solana")
+        verdictShot("verdict-usdc-solana-stablecoin-waived", "solana", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "usdc-solana")
 
     @Test
     @Config(sdk = [35], qualifiers = VERY_TALL)

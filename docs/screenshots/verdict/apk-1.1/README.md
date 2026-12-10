@@ -2,7 +2,8 @@
 
 These two pictures are real frames from an Android emulator (API 33, 1080 x 2340) with the
 signed release APK installed: versionCode 2, versionName 1.1, SHA-256
-`915d192b76cbd7e54b699364f5d23d92b010c1338926755d277ed2efa8c653bf`. That build is not published.
+`915d192b76cbd7e54b699364f5d23d92b010c1338926755d277ed2efa8c653bf`. That build is not published, and a later build
+(versionCode 3) has replaced it. These frames are of the versionCode 2 build only.
 
 | File | What it shows |
 | --- | --- |

@@ -197,30 +197,40 @@ class VerdictFixtureTest {
     }
 
     @Test
-    fun `USDC on Solana has its mint and freeze control and its market cap ratio waived, and is still danger for unlocked liquidity`() {
+    fun `USDC on Solana is a caution, with mint and freeze, unlocked liquidity and the market cap ratio shown as waived`() {
         val report = report("usdc-solana", "solana", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")
         // Both signals are CoinGecko's own: rank 4, and "Stablecoins" in the coin page's categories.
         assertEquals(4, report.facts.marketCapRank)
         assertTrue(report.facts.isStablecoin)
-        assertTrue(VerdictRules.isBigListed(report.facts))
+        assertTrue(VerdictRules.isBigListedStablecoin(report.facts))
+        assertEquals(0.0, report.facts.lockedLiquidityPct!!, 0.0)
         assertEquals(
             listOf(
                 "WAIVED: Its issuer can mint new tokens and freeze holders' tokens. CoinGecko classes this coin as a stablecoin, where that is by design, so it isn't counted as a red flag.",
                 "WAIVED: Its pools hold about \$298.1M, 0.4% of its \$69.8B market cap. CoinGecko ranks this coin #4 by market cap. A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
+                "WAIVED: None of the liquidity in its main pool is locked. CoinGecko classes this coin as a stablecoin and ranks it #4 by market cap. A stablecoin that big is traded by many market makers who don't lock their liquidity, so this isn't counted as a red flag.",
             ),
             report.lines().filter { it.startsWith("WAIVED") },
         )
-        // The waivers stop there. The main pool's liquidity is not locked, and that rule is unchanged.
-        assertEquals(Verdict.DANGER, report.verdict)
+        // No red flag is left. The two cautions about who holds it are untouched, so it is not a pass.
+        assertEquals(emptyList<String>(), report.lines().filter { it.startsWith("BAD") })
         assertEquals(
-            listOf("None of the liquidity in its main pool is locked. Whoever added it can take it out."),
-            report.reasons.filter { it.tone == ReasonTone.BAD }.map { it.text },
+            listOf(
+                "WARN: Top 10 wallets excluding identified pools: 38.2%. That's a lot in few hands.",
+                "WARN: One wallet that isn't an identified pool holds 15.8%.",
+            ),
+            report.lines().filter { it.startsWith("WARN") },
         )
+        assertEquals(Verdict.CAUTION, report.verdict)
         assertEquals(
-            "1 red flag in 9 of 12 checks. One is enough. Waived: mint and freeze control and pool money against market cap. " +
+            "2 cautions and no red flags in 9 of 12 checks. Waived: mint and freeze control, pool money against market cap and locked liquidity. " +
                 "Not run: honeypot, price crash and developer wallet.",
             report.headline,
         )
+        // Take away CoinGecko's classification and all of it is back: the same data is danger.
+        val unclassified = VerdictRules.judge(report.facts.copy(coinPage = null), now)
+        assertEquals(Verdict.DANGER, unclassified.verdict)
+        assertEquals(3, unclassified.reasons.count { it.tone == ReasonTone.BAD })
     }
 
     // Bonk on Solana, saved from the live proxy on 10 December 2026 at about 15:15 UTC.
