@@ -63,14 +63,12 @@ class MascotAssetsTest {
         val wanted = MascotState.entries.flatMap {
             MascotAssets.loopNames(it, dark = true) + MascotAssets.posterNames(it, dark = true)
         }.toSet()
-        // Every file is one the code can reach, and the moods in use today have their art.
+        // Every file is one the code can reach, and every mood has both a loop and a poster.
         assertTrue((loops + posters).all { it in wanted })
-        for (state in listOf(MascotState.IDLE, MascotState.LOADING, MascotState.NORMAL, MascotState.CAREFUL)) {
+        for (state in MascotState.entries) {
             assertTrue(state.name, "loop_${state.key}" in loops)
             assertTrue(state.name, "poster_${state.key}" in posters)
         }
-        // Every mood has at least a poster, so none falls back to the old stills.
-        assertTrue(MascotState.entries.all { "poster_${it.key}" in posters })
         // Every loop has a still to fall back on.
         assertTrue(loops.all { it.replaceFirst("loop_", "poster_") in posters })
     }
