@@ -7,11 +7,16 @@ import java.util.Locale
 /**
  * Sniff's verdict rules. Plain rules, no model: the same facts always give the same verdict.
  *
- * Every check ends in one of four states: a red flag, a caution, clear, or not run.
+ * Every check ends in one of five states: a red flag, a caution, waived, clear, or not run.
  *
  * - Any single red flag makes the verdict DANGER. Nothing is averaged.
  * - Otherwise any caution makes it CAUTION, and so does a main check that could not run.
  * - PASS means no red flag, no caution, and the main checks (who holds it, pool money) ran.
+ *
+ * Waived means the fact is there and would be a red flag on an ordinary token, but CoinGecko's own
+ * data says this token is a kind where it is expected. There are two such cases and no others: a small
+ * pool-to-market-cap share on a very large coin, and mint or freeze control on a stablecoin. A waived
+ * fact is shown with its number and its reason, never as clear, and it does not change the verdict.
  *
  * A check only speaks from a fact we have. A missing fact means the check did not run:
  * it is never read as zero, as "no", or as a pass.
@@ -31,19 +36,24 @@ object VerdictRules {
     const val LIQUIDITY_VS_CAP_RED_PCT = 2.0
 
     /**
-     * A big listed token: CoinGecko lists it and it has at least this much in its pools. Such a
-     * token trades mostly on exchanges, so its on-chain pools are small next to its market cap,
-     * and that one comparison is not held against it. Every other check runs on it as on any token.
+     * A big listed token: CoinGecko lists it, ranks it in its top [BIG_LISTED_MAX_RANK] coins by
+     * market cap, and it has at least [BIG_LISTED_LIQUIDITY_USD] in its pools. Such a coin trades
+     * mostly on exchanges, so its on-chain pools are small next to its market cap, and that one
+     * comparison is waived. Every other check runs on it as on any token.
      *
-     * Both parts must be known to be true. If the listing or the pool money is missing, the
-     * token is not big and listed, so a missing signal never excuses anything.
+     * Rank is used and not a dollar figure because it does not drift as the whole market moves.
+     *
+     * All three parts must be known to be true. If the listing, the rank or the pool money is
+     * missing, the token is not big and listed, so a missing signal never excuses anything.
      */
+    const val BIG_LISTED_MAX_RANK = 200
     const val BIG_LISTED_LIQUIDITY_USD = 250_000.0
 
     fun isBigListed(facts: TokenFacts): Boolean {
-        val listed = facts.coinId != null || facts.listedOnCoinGecko == true
+        if (facts.coinId == null) return false
+        val rank = facts.marketCapRank ?: return false
         val liquidity = facts.liquidityUsd ?: return false
-        return listed && liquidity >= BIG_LISTED_LIQUIDITY_USD
+        return rank in 1..BIG_LISTED_MAX_RANK && liquidity >= BIG_LISTED_LIQUIDITY_USD
     }
 
     /** Locked liquidity in the main pool: 0 is a red flag, anything under this a caution. */
@@ -121,6 +131,7 @@ object VerdictRules {
 
         val reds = all.count { it.tone == ReasonTone.BAD }
         val cautions = all.count { it.tone == ReasonTone.WARN }
+        val waived = all.filter { it.tone == ReasonTone.WAIVED }
         val notRun = all.filter { it.tone == ReasonTone.UNKNOWN }
         val coreMissing = notRun.any { it.check in CORE }
         val verdict = when {
@@ -131,7 +142,8 @@ object VerdictRules {
         val enoughData = !CORE.all { core -> notRun.any { it.check == core } }
 
         val ran = "${all.size - notRun.size} of ${all.size} checks"
-        val missed = if (notRun.isEmpty()) "" else " Not run: ${list(notRun.mapNotNull { it.check?.label })}."
+        val missed = (if (waived.isEmpty()) "" else " Waived: ${list(waived.mapNotNull { it.check?.label })}.") +
+            if (notRun.isEmpty()) "" else " Not run: ${list(notRun.mapNotNull { it.check?.label })}."
         val headline = when {
             reds > 0 -> "${counted(reds, "red flag")} in $ran. One is enough.$missed"
             cautions > 0 -> "${counted(cautions, "caution")} and no red flags in $ran.$missed"
@@ -211,6 +223,18 @@ object VerdictRules {
         if (mint == null && freeze == null) return unknown(Check.AUTHORITIES, "CoinGecko has no mint or freeze data for this token.")
         val canMint = mint != null && !mint.equals("no", ignoreCase = true)
         val canFreeze = freeze != null && !freeze.equals("no", ignoreCase = true)
+        // CoinGecko's own "Stablecoins" category. An issuer that mints and freezes is how a stablecoin works.
+        if ((canMint || canFreeze) && facts.isStablecoin) {
+            val can = when {
+                canMint && canFreeze -> "mint new tokens and freeze holders' tokens"
+                canMint -> "mint new tokens"
+                else -> "freeze holders' tokens"
+            }
+            return waived(
+                Check.AUTHORITIES,
+                "Its issuer can $can. CoinGecko classes this coin as a stablecoin, where that is by design, so it isn't counted as a red flag.",
+            )
+        }
         return when {
             canMint && canFreeze -> red(Check.AUTHORITIES, "Someone can still mint new tokens and freeze holders' tokens.")
             canMint -> red(Check.AUTHORITIES, "Someone can still mint new tokens, which would water down everyone else.")
@@ -243,11 +267,10 @@ object VerdictRules {
         if (usd == null) return unknown(Check.LIQUIDITY_VS_CAP, "No pool money figure to compare with its market cap.")
         val pct = usd / cap * 100
         return if (pct < LIQUIDITY_VS_CAP_RED_PCT && isBigListed(facts)) {
-            Reason(
-                ReasonTone.NEUTRAL,
-                "Its pools hold about ${usd(usd)}, ${smallPercent(pct)}% of its ${usd(cap)} market cap. " +
-                    "A big listed token trades mostly on exchanges, so this isn't counted against it.",
+            waived(
                 Check.LIQUIDITY_VS_CAP,
+                "Its pools hold about ${usd(usd)}, ${smallPercent(pct)}% of its ${usd(cap)} market cap. " +
+                    "CoinGecko ranks this coin #${facts.marketCapRank} by market cap. A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
             )
         } else if (pct < LIQUIDITY_VS_CAP_RED_PCT) {
             red(
@@ -359,6 +382,7 @@ object VerdictRules {
 
     private fun red(check: Check, text: String) = Reason(ReasonTone.BAD, text, check)
     private fun caution(check: Check, text: String) = Reason(ReasonTone.WARN, text, check)
+    private fun waived(check: Check, text: String) = Reason(ReasonTone.WAIVED, text, check)
     private fun unknown(check: Check, text: String) = Reason(ReasonTone.UNKNOWN, text, check)
     private fun clear(check: Check, text: String) = Reason(ReasonTone.GOOD, text, check)
 

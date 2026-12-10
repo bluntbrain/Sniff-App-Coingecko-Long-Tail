@@ -57,6 +57,10 @@ import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.MascotAssets
 import app.sniff.seeker.feel.appear
 import app.sniff.seeker.feel.rememberHaptic
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import app.sniff.seeker.feel.shake
 import app.sniff.seeker.feel.washColor
 import app.sniff.seeker.ui.theme.Biscuit
@@ -191,7 +195,9 @@ fun ResultScreen(
                     color = colors.text,
                     modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
+                ReasonTally(report.reasons)
+                Spacer(Modifier.height(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     report.reasons.forEach { ReasonRow(it) }
                 }
@@ -494,27 +500,96 @@ private fun tokenTitle(facts: TokenFacts): String {
     }
 }
 
+/** How a check's outcome is drawn. Only a clear check is green, and only a waived one is a hollow ring. */
+private class ToneLook(val color: Color, val label: String, val hollow: Boolean = false)
+
+@Composable
+private fun toneLook(tone: ReasonTone): ToneLook {
+    val colors = Biscuit.colors
+    return when (tone) {
+        ReasonTone.BAD -> ToneLook(colors.danger, "Red flag")
+        ReasonTone.WARN -> ToneLook(colors.careful, "Caution")
+        ReasonTone.WAIVED -> ToneLook(colors.text, "Waived", hollow = true)
+        ReasonTone.UNKNOWN -> ToneLook(colors.muted, "Not run")
+        ReasonTone.NEUTRAL -> ToneLook(colors.muted, "Note")
+        ReasonTone.GOOD -> ToneLook(colors.safe, "Clear")
+    }
+}
+
+@Composable
+private fun ToneMark(look: ToneLook, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(12.dp)
+            .clip(CircleShape)
+            .then(if (look.hollow) Modifier.border(3.dp, look.color, CircleShape) else Modifier.background(look.color)),
+    )
+}
+
+/** What the tally calls each outcome, one and many. */
+private fun tallyWord(tone: ReasonTone, n: Int): String = when (tone) {
+    ReasonTone.BAD -> if (n == 1) "red flag" else "red flags"
+    ReasonTone.WARN -> if (n == 1) "caution" else "cautions"
+    ReasonTone.WAIVED -> "waived"
+    ReasonTone.UNKNOWN -> "not run"
+    ReasonTone.NEUTRAL -> if (n == 1) "note" else "notes"
+    ReasonTone.GOOD -> "clear"
+}
+
+/** The count of each outcome, so the whole result can be read before any row is. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReasonTally(reasons: List<Reason>) {
+    val colors = Biscuit.colors
+    val counts = ReasonTone.entries.map { tone -> tone to reasons.count { it.tone == tone } }.filter { it.second > 0 }
+    val spoken = counts.joinToString(", ") { (tone, n) -> "$n ${tallyWord(tone, n)}" }
+    FlowRow(
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        counts.forEach { (tone, n) ->
+            val look = toneLook(tone)
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.surface2)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToneMark(look)
+                Spacer(Modifier.size(6.dp))
+                Text("$n ${tallyWord(tone, n)}", style = MaterialTheme.typography.labelMedium, color = colors.text)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ReasonRow(reason: Reason) {
     val colors = Biscuit.colors
-    val (dot, label) = when (reason.tone) {
-        ReasonTone.BAD -> colors.danger to "Red flag"
-        ReasonTone.WARN -> colors.careful to "Caution"
-        ReasonTone.UNKNOWN -> colors.muted to "Not run"
-        ReasonTone.NEUTRAL -> colors.muted to "Note"
-        ReasonTone.GOOD -> colors.safe to "Clear"
-    }
-    Row(verticalAlignment = Alignment.Top) {
-        Box(
+    val look = toneLook(reason.tone)
+    val waived = reason.tone == ReasonTone.WAIVED
+    // A waived fact sits in its own box, so it is never read as one of the clear checks.
+    val box = RoundedCornerShape(14.dp)
+    Row(
+        modifier = if (waived) {
             Modifier
-                .padding(top = 5.dp)
-                .size(12.dp)
-                .clip(CircleShape)
-                .background(dot),
-        )
+                .fillMaxWidth()
+                .clip(box)
+                .background(colors.surface2)
+                .border(2.dp, colors.outline, box)
+                .padding(12.dp)
+        } else {
+            Modifier
+        },
+        verticalAlignment = Alignment.Top,
+    ) {
+        ToneMark(look, Modifier.padding(top = 5.dp))
         Spacer(Modifier.size(12.dp))
         Column {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.muted)
+            val label = if (waived) "Waived: ${reason.check?.label ?: "a red flag"}, not counted" else look.label
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = if (waived) colors.text else colors.muted)
             Spacer(Modifier.height(2.dp))
             Text(reason.text, style = MaterialTheme.typography.bodyMedium, color = colors.text)
         }

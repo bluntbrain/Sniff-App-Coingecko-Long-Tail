@@ -93,25 +93,30 @@ class TokenChecker(
         // Holder data is optional: CoinGecko does not have it for every token.
         val holdersPart = holders.okBody()?.let(TokenParser::parseHolders)
 
-        // Second round, both optional: the main pool's own page says how much liquidity is locked,
-        // and for a token CoinGecko does not list, a coin search says if a listed coin has its ticker.
+        // Second round, all optional: the main pool's own page says how much liquidity is locked.
+        // For a token CoinGecko lists, its coin page gives the market cap rank and CoinGecko's categories.
+        // For one it does not list, a coin search says if a listed coin has its ticker.
         val symbol = infoPart?.symbol ?: tokenPart?.symbol
-        val listed = (infoPart?.coinId ?: tokenPart?.coinId) != null
+        val coinId = (infoPart?.coinId ?: tokenPart?.coinId)
+        val listed = coinId != null
         val mainPool = poolsPart?.mainPoolAddress?.takeIf { ANY_ADDRESS.matches(it) }
-        val (poolPage, search) = coroutineScope {
+        val (poolPage, search, coinPage) = coroutineScope {
+            val coin = async { if (coinId == null || !COIN_ID.matches(coinId)) Fetched(NOT_ASKED, null) else fetch("$COIN_PATH/$coinId") }
             val pool = async { if (mainPool == null) Fetched(NOT_ASKED, null) else fetch("/api/onchain/networks/$network/pools/$mainPool") }
             val coins = async {
                 if (listed || symbol == null) Fetched(NOT_ASKED, null) else fetch(SEARCH_PATH, mapOf("query" to symbol))
             }
-            pool.await() to coins.await()
+            Triple(pool.await(), coins.await(), coin.await())
         }
         val poolPart = poolPage.okBody()?.let(TokenParser::parsePoolDetail)
         val tickerSearch = if (symbol == null) null else search.okBody()?.let { TokenParser.parseTickerSearch(it, symbol) }
 
-        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart, poolPart).copy(
+        val coinPart = coinPage.okBody()?.let(TokenParser::parseCoinPage)
+
+        val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart, poolPart, coinPart).copy(
             network = network,
             tickerSearch = tickerSearch,
-            rateLimited = (all + poolPage + search).any { it.status == 429 },
+            rateLimited = (all + poolPage + search + coinPage).any { it.status == 429 },
         )
         return CheckOutcome.Found(VerdictRules.judge(facts, now()))
     }
@@ -137,6 +142,9 @@ class TokenChecker(
         /** The shape the proxy accepts for a pool address. Anything else is not sent. */
         val ANY_ADDRESS = Regex("^[A-Za-z0-9][A-Za-z0-9_.:\\-]{1,199}$")
         const val SEARCH_PATH = "/api/search"
+        const val COIN_PATH = "/api/coins"
+        /** The shape the proxy accepts for a CoinGecko coin id. Anything else is not sent. */
+        val COIN_ID = Regex("^[a-z0-9][a-z0-9_-]{0,99}$")
     }
 }
 

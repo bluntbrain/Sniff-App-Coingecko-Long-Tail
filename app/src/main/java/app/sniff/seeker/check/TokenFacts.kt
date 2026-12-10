@@ -66,13 +66,32 @@ data class TokenFacts(
     val tickerSearch: TickerSearch? = null,
     /** True when CoinGecko refused one of the calls for being asked too often. */
     val rateLimited: Boolean = false,
+    /** CoinGecko's own page for the listed coin. Null when the token is not listed or the page could not be read. */
+    val coinPage: CoinPage? = null,
 ) {
+    /** CoinGecko's market cap rank for the coin, 1 being the biggest. Null when it gives none. */
+    val marketCapRank: Int? get() = coinPage?.rank
+
+    /**
+     * True only when CoinGecko itself puts the coin in its "Stablecoins" category. A token
+     * CoinGecko has not classified is not a stablecoin here, whatever its name or ticker says.
+     */
+    val isStablecoin: Boolean get() = coinPage?.categories?.contains(CoinPage.STABLECOINS) == true
+
     /** True for a wallet that is one of the pools CoinGecko named, or that it labels as a pool. */
     fun isIdentifiedPool(holder: Holder): Boolean =
         holder.label.equals("LP", ignoreCase = true) || poolAddresses.any { it.equals(holder.address, ignoreCase = true) }
 }
 
 enum class Honeypot { YES, NO, UNKNOWN }
+
+/** What Sniff keeps from CoinGecko's coin page: `market_cap_rank` and the names in `categories`. */
+data class CoinPage(val rank: Int?, val categories: List<String>) {
+    companion object {
+        /** The category name CoinGecko gives every stablecoin, exactly as it sends it. */
+        const val STABLECOINS = "Stablecoins"
+    }
+}
 
 /** A CoinGecko-listed coin that uses the same ticker as the token being checked. */
 data class ListedCoin(val id: String, val name: String?, val rank: Int)
@@ -90,8 +109,12 @@ data class Holder(
 
 enum class Verdict { PASS, CAUTION, DANGER }
 
-/** BAD is a red flag, WARN a caution, UNKNOWN a check that did not run, GOOD a check that came back clear. */
-enum class ReasonTone { BAD, WARN, UNKNOWN, NEUTRAL, GOOD }
+/**
+ * BAD is a red flag, WARN a caution, UNKNOWN a check that did not run, GOOD a check that came back clear.
+ * WAIVED is a fact that would be a red flag on an ordinary token and is not counted on this one, for a
+ * reason the result states. It is never shown as clear.
+ */
+enum class ReasonTone { BAD, WARN, WAIVED, UNKNOWN, NEUTRAL, GOOD }
 
 /** The checks Sniff runs. [label] is how a check is named when it did not run. */
 enum class Check(val label: String) {

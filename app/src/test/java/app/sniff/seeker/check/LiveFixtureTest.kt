@@ -60,14 +60,21 @@ class LiveFixtureTest {
             TokenParser.parseToken(live("bonk-token.json")),
             TokenParser.parsePools(live("bonk-pools.json"), bonk),
             TokenParser.parseHolders(live("bonk-top-holders.json")),
+            // The coin page was saved from the live proxy a day later, on 10 December 2026.
+            coin = TokenParser.parseCoinPage(live("verdict/bonk-coin.json")),
         )
+        assertEquals(161, facts.marketCapRank)
         assertEquals(40.96, facts.top10HolderPct!!, 0.01)
         assertEquals(10, facts.topHolders.size)
         val report = VerdictRules.judge(facts, now)
-        // Bonk is big and listed, so its pools being under 2% of its market cap is a note, not a red flag.
+        // CoinGecko ranks Bonk #161, inside the top 200, so its pools being under 2% of its market cap is waived.
         assertEquals(Verdict.CAUTION, report.verdict)
-        assertEquals("2 cautions and no red flags in 11 of 12 checks. Not run: honeypot.", report.headline)
-        assertEquals(ReasonTone.NEUTRAL, report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }.tone)
+        assertEquals("2 cautions and no red flags in 11 of 12 checks. Waived: pool money against market cap. Not run: honeypot.", report.headline)
+        assertEquals(ReasonTone.WAIVED, report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }.tone)
+        // The same data without the coin page: no rank, so nothing is waived and the red flag fires.
+        val unranked = VerdictRules.judge(facts.copy(coinPage = null), now)
+        assertEquals(ReasonTone.BAD, unranked.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }.tone)
+        assertEquals(Verdict.DANGER, unranked.verdict)
         assertTrue(report.reasons.any { it.text == "Top 10 wallets excluding identified pools: 41%. That's a lot in few hands." })
         assertTrue(report.reasons.any { it.text == "The biggest wallet that isn't an identified pool holds 10.6%." })
     }

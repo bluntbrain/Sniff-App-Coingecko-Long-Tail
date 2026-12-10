@@ -84,7 +84,7 @@ class TokenCheckerTest {
     private fun report(outcome: CheckOutcome) = (outcome as CheckOutcome.Found).report
 
     @Test
-    fun `a token with every answer passes, using five proxy routes and no coin search`() {
+    fun `a token with every answer passes, using six proxy routes and no coin search`() {
         fullyChecked()
         val report = report(check("  ${Fixtures.ADDRESS}\n"))
         assertEquals(Verdict.PASS, report.verdict)
@@ -97,10 +97,30 @@ class TokenCheckerTest {
         assertEquals(99.5, report.facts.lockedLiquidityPct!!, 0.0)
         assertEquals(18.0, VerdictRules.concentration(report.facts)!!.top10ExPoolsPct, 0.0001)
         assertEquals(
-            setOf("GET $base", "GET $base/info", "GET $base/pools", "GET $base/top_holders", "GET $poolPage"),
+            setOf("GET $base", "GET $base/info", "GET $base/pools", "GET $base/top_holders", "GET $poolPage", "GET /api/coins/bonk"),
             requests.toSet(),
         )
-        assertEquals(5, requests.size)
+        assertEquals(6, requests.size)
+        // The coin page was a 404 here. A listed token with no coin page has no rank and is no stablecoin.
+        assertEquals(null, report.facts.coinPage)
+        assertEquals(false, report.facts.isStablecoin)
+    }
+
+    @Test
+    fun `a listed token's coin page is read for CoinGecko's rank and categories, and a refused one counts as rate limited`() {
+        fullyChecked()
+        // The real coin page for Bonk, saved from the live proxy on 10 December 2026.
+        val page = checkNotNull(javaClass.getResourceAsStream("/live/verdict/bonk-coin.json")).bufferedReader().use { it.readText() }
+        answers["/api/coins/bonk"] = 200 to page
+        val facts = report(check()).facts
+        assertEquals(161, facts.marketCapRank)
+        assertEquals(false, facts.isStablecoin)
+        assertTrue("Meme" in facts.coinPage!!.categories)
+
+        answers["/api/coins/bonk"] = 429 to """{"error":"rate_limited"}"""
+        val refused = report(check()).facts
+        assertEquals(null, refused.coinPage)
+        assertTrue(refused.rateLimited)
     }
 
     @Test

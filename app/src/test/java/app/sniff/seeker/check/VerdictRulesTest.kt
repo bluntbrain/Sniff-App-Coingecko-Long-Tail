@@ -221,17 +221,37 @@ class VerdictRulesTest {
 
     @Test
     fun `a big listed token is not marked down for small pools next to its market cap`() {
-        val big = healthy().copy(liquidityUsd = 300_000_000.0, marketCapUsd = 170_000_000_000.0, fdvUsd = 170_000_000_000.0)
+        val big = healthy().copy(
+            liquidityUsd = 300_000_000.0,
+            marketCapUsd = 170_000_000_000.0,
+            fdvUsd = 170_000_000_000.0,
+            coinPage = CoinPage(rank = 3, categories = listOf("Meme")),
+        )
         val report = judge(big)
         assertEquals(Verdict.PASS, report.verdict)
-        assertEquals(ReasonTone.NEUTRAL, report.of(Check.LIQUIDITY_VS_CAP).tone)
+        // Waived is its own state: not a red flag, and not one of the clear checks either.
+        assertEquals(ReasonTone.WAIVED, report.of(Check.LIQUIDITY_VS_CAP).tone)
         assertEquals(
-            "Its pools hold about \$300M, 0.2% of its \$170B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.",
+            "Its pools hold about \$300M, 0.2% of its \$170B market cap. CoinGecko ranks this coin #3 by market cap. " +
+                "A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
             report.of(Check.LIQUIDITY_VS_CAP).text,
         )
-        assertEquals("No red flags in 12 of 12 checks.", report.headline)
+        assertEquals("No red flags in 12 of 12 checks. Waived: pool money against market cap.", report.headline)
+        assertEquals(11, report.reasons.count { it.tone == ReasonTone.GOOD })
 
-        // Both parts of the signal must be known to be true. Without them the red flag fires as for any token.
+        // The line is CoinGecko's top 200 by market cap. Rank 200 is in, 201 is out.
+        fun ranked(rank: Int?) = judge(big.copy(coinPage = CoinPage(rank, emptyList()))).of(Check.LIQUIDITY_VS_CAP).tone
+        assertEquals(ReasonTone.WAIVED, ranked(1))
+        assertEquals(ReasonTone.WAIVED, ranked(200))
+        assertEquals(ReasonTone.BAD, ranked(201))
+        assertEquals(ReasonTone.BAD, ranked(2024))
+        // No rank, or no coin page at all, is not a rank inside the line. The red flag fires.
+        assertEquals(ReasonTone.BAD, ranked(null))
+        assertEquals(ReasonTone.BAD, judge(big.copy(coinPage = null)).of(Check.LIQUIDITY_VS_CAP).tone)
+        assertFalse(VerdictRules.isBigListed(big.copy(coinPage = null)))
+        assertEquals(Verdict.DANGER, judge(big.copy(coinPage = null)).verdict)
+
+        // Every part of the signal must be known to be true. Without them the red flag fires as for any token.
         val unlisted = big.copy(coinId = null, listedOnCoinGecko = false, tickerSearch = TickerSearch(null))
         assertEquals(ReasonTone.BAD, judge(unlisted).of(Check.LIQUIDITY_VS_CAP).tone)
         val listingUnknown = big.copy(coinId = null, listedOnCoinGecko = null)
@@ -255,6 +275,38 @@ class VerdictRulesTest {
         assertEquals(Verdict.DANGER, judge(big.copy(mintAuthority = "yes")).verdict)
         assertEquals(Verdict.DANGER, judge(big.copy(lockedLiquidityPct = 0.0)).verdict)
         assertEquals(Verdict.CAUTION, judge(big.copy(oldestPoolCreatedAt = now.minus(Duration.ofHours(5)))).verdict)
+    }
+
+    @Test
+    fun `mint and freeze control on a coin CoinGecko classes as a stablecoin is waived, and on anything else is a red flag`() {
+        val stable = CoinPage(rank = 4, categories = listOf("Stablecoins", "USD Stablecoin"))
+        val both = judge(healthy().copy(mintAuthority = "Issuer1", freezeAuthority = "Issuer1", coinPage = stable))
+        assertEquals(ReasonTone.WAIVED, both.of(Check.AUTHORITIES).tone)
+        assertEquals(
+            "Its issuer can mint new tokens and freeze holders' tokens. CoinGecko classes this coin as a stablecoin, " +
+                "where that is by design, so it isn't counted as a red flag.",
+            both.of(Check.AUTHORITIES).text,
+        )
+        assertEquals(Verdict.PASS, both.verdict)
+        assertEquals("No red flags in 12 of 12 checks. Waived: mint and freeze control.", both.headline)
+        assertTrue(judge(healthy().copy(mintAuthority = "Issuer1", coinPage = stable)).of(Check.AUTHORITIES).text.startsWith("Its issuer can mint new tokens."))
+        assertTrue(judge(healthy().copy(freezeAuthority = "Issuer1", coinPage = stable)).of(Check.AUTHORITIES).text.startsWith("Its issuer can freeze holders' tokens."))
+
+        // Only CoinGecko's own "Stablecoins" category counts. A name, a ticker or a near-miss category does not.
+        val named = healthy().copy(name = "USD Stable Coin", symbol = "USDC", mintAuthority = "Issuer1", freezeAuthority = "Issuer1")
+        for (page in listOf(null, CoinPage(4, emptyList()), CoinPage(4, listOf("USD Stablecoin")), CoinPage(4, listOf("stablecoins")), CoinPage(4, listOf("Meme")))) {
+            val report = judge(named.copy(coinPage = page))
+            assertEquals(ReasonTone.BAD, report.of(Check.AUTHORITIES).tone)
+            assertEquals(Verdict.DANGER, report.verdict)
+        }
+
+        // A stablecoin nobody can mint or freeze is simply clear, and the waiver excuses nothing else.
+        assertEquals(ReasonTone.GOOD, judge(healthy().copy(coinPage = stable)).of(Check.AUTHORITIES).tone)
+        val risky = healthy().copy(mintAuthority = "Issuer1", coinPage = stable)
+        assertEquals(Verdict.DANGER, judge(risky.copy(honeypot = Honeypot.YES)).verdict)
+        assertEquals(Verdict.DANGER, judge(risky.copy(liquidityUsd = 5_000.0)).verdict)
+        assertEquals(Verdict.DANGER, judge(risky.copy(lockedLiquidityPct = 0.0)).verdict)
+        assertEquals(Verdict.DANGER, judge(risky.copy(topHolders = holders(secondPct = 31.0))).verdict)
     }
 
     @Test

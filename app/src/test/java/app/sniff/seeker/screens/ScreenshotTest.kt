@@ -164,10 +164,12 @@ class ScreenshotTest {
             "$base/top_holders" to live("verdict/$prefix-top_holders.json"),
         )
         val poolPage = live("verdict/$prefix-pool.json")
+        val coinPage = live("verdict/$prefix-coin.json")
         val client = ProxyClient { path, _ ->
             when {
                 path in files -> ProxyResponse(200, files.getValue(path))
                 path.startsWith("/api/onchain/networks/$network/pools/") -> ProxyResponse(200, poolPage)
+                path.startsWith("/api/coins/") -> ProxyResponse(200, coinPage)
                 else -> ProxyResponse(404, "{}")
             }
         }
@@ -191,6 +193,18 @@ class ScreenshotTest {
     @Test
     @Config(sdk = [35], qualifiers = VERDICT_TOP)
     fun resultDangerCirBtcTop() = verdictShot("verdict-cirbtc-after", "arc", "0x171a4217b86a807a64eb94757db6849fb4bdbaa0", "cirbtc")
+
+    /** The pool-to-market-cap share waived for a top 200 coin. Kept in docs/screenshots/verdict. */
+    @Test
+    @Config(sdk = [35], qualifiers = VERDICT_TOP)
+    fun resultWaivedRatioBonk() =
+        verdictShot("verdict-bonk-ratio-waived", "solana", "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "bonk")
+
+    /** Mint and freeze control waived for a coin CoinGecko classes as a stablecoin. Kept in docs/screenshots/verdict. */
+    @Test
+    @Config(sdk = [35], qualifiers = VERDICT_TOP)
+    fun resultWaivedStablecoinUsdcSolana() =
+        verdictShot("verdict-usdc-solana-mint-freeze-waived", "solana", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "usdc-solana")
 
     @Test
     @Config(sdk = [35], qualifiers = VERY_TALL)

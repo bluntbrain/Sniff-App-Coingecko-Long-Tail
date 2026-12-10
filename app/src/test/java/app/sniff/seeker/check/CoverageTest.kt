@@ -19,30 +19,39 @@ class CoverageTest {
         checkNotNull(javaClass.getResourceAsStream("/live/$name")).bufferedReader().use { it.readText() }
 
     /** Serves the captured files for one token and records what was asked. */
-    private class Captured(val base: String, val files: Map<String, String>) : ProxyClient {
+    private class Captured(val base: String, val files: Map<String, String>, val coinPages: Map<String, String>) : ProxyClient {
         val asked = mutableListOf<String>()
         override fun get(path: String, query: Map<String, String>): ProxyResponse {
             synchronized(asked) { asked += path }
-            val body = files[path.removePrefix(base)]?.takeIf { path.startsWith(base) }
+            val body = files[path.removePrefix(base)]?.takeIf { path.startsWith(base) } ?: coinPages[path]
             return if (body == null) ProxyResponse(404, "{}") else ProxyResponse(200, body)
         }
     }
 
-    private fun check(network: String, address: String, prefix: String, holders: Boolean): Pair<TokenReport, Captured> = runBlocking {
+    /** [coin] is the captured coin page to serve, as "coin id" to "file". Without one the coin page is a 404. */
+    private fun check(
+        network: String,
+        address: String,
+        prefix: String,
+        holders: Boolean,
+        coin: Pair<String, String>? = null,
+    ): Pair<TokenReport, Captured> = runBlocking {
         val files = buildMap {
             put("/info", live("$prefix-info.json"))
             put("", live("$prefix-token.json"))
             put("/pools", live("$prefix-pools.json"))
             if (holders) put("/top_holders", live("$prefix-top-holders.json"))
         }
-        val client = Captured("/api/onchain/networks/$network/tokens/$address", files)
+        val coinPages = coin?.let { mapOf("/api/coins/${it.first}" to live(it.second)) }.orEmpty()
+        val client = Captured("/api/onchain/networks/$network/tokens/$address", files, coinPages)
         val outcome = TokenChecker(client, now = { now }).checkOn(network, address)
         (outcome as CheckOutcome.Found).report to client
     }
 
     @Test
     fun `an Ethereum token gets the full check, holders included`() {
-        val (report, client) = check("eth", pepe, "eth-pepe", holders = true)
+        // The coin page was saved from the live proxy later the same day, at about 15:15 UTC.
+        val (report, client) = check("eth", pepe, "eth-pepe", holders = true, coin = "pepe" to "coin-pepe.json")
         val facts = report.facts
         assertEquals("eth", facts.network)
         assertEquals("Pepe", facts.name)
@@ -53,16 +62,27 @@ class CoverageTest {
         assertEquals(37.5537, facts.top10HolderPct!!, 0.5)
         assertTrue(facts.topHolders.isNotEmpty())
         assertTrue(facts.priceChange24hPct != null)
-        assertEquals(5, client.asked.size)
+        // Info, token, pools, holders, the main pool's page and the coin page.
+        assertEquals(6, client.asked.size)
+        assertTrue("/api/coins/pepe" in client.asked)
         assertNull(Coverage.holdersGap(facts))
         assertNull(Coverage.dipGap(facts))
-        // Pepe is big and listed, so its pools being small next to its market cap is a note, not a red flag.
+        // CoinGecko ranks Pepe #49, so its pools being small next to its market cap is waived, and shown as waived.
+        assertEquals(49, facts.marketCapRank)
+        assertFalse(facts.isStablecoin)
         assertTrue(VerdictRules.isBigListed(facts))
         assertEquals(Verdict.CAUTION, report.verdict)
-        assertEquals("2 cautions and no red flags in 10 of 12 checks. Not run: mint and freeze control and developer wallet.", report.headline)
+        assertEquals(
+            "2 cautions and no red flags in 10 of 12 checks. Waived: pool money against market cap. Not run: mint and freeze control and developer wallet.",
+            report.headline,
+        )
         val ratio = report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }
-        assertEquals(ReasonTone.NEUTRAL, ratio.tone)
-        assertEquals("Its pools hold about \$11.9M, 0.8% of its \$1.5B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.", ratio.text)
+        assertEquals(ReasonTone.WAIVED, ratio.tone)
+        assertEquals(
+            "Its pools hold about \$11.9M, 0.8% of its \$1.5B market cap. CoinGecko ranks this coin #49 by market cap. " +
+                "A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
+            ratio.text,
+        )
         assertTrue(report.reasons.any { it.text == "Top 10 wallets excluding identified pools: 37.6%. That's a lot in few hands." })
         assertTrue(DipCheck.of(facts).level != DipLevel.UNKNOWN)
     }
@@ -87,19 +107,19 @@ class CoverageTest {
 
     @Test
     fun `on a chain without holder data the holder list is not asked for and the card says why`() {
-        val (report, client) = check("tron", tronUsdt, "tron-usdt", holders = false)
+        val (report, client) = check("tron", tronUsdt, "tron-usdt", holders = false, coin = "tether" to "verdict/usdt-eth-coin.json")
         val facts = report.facts
         assertEquals("tron", facts.network)
         assertFalse(Coverage.of("tron").holders)
-        // No top_holders request on this chain: info, token, pools and the main pool's page.
-        assertEquals(4, client.asked.size)
+        // No top_holders request on this chain: info, token, pools, the main pool's page and the coin page.
+        assertEquals(5, client.asked.size)
         assertTrue(client.asked.none { it.endsWith("/top_holders") })
         assertNull(facts.top10HolderPct)
         assertEquals("Top holders aren't in CoinGecko's data for this chain.", Coverage.holdersGap(facts))
         // The missing part is named as not run. It is never read as a pass or as zero.
         assertTrue(report.enoughData)
         assertEquals(
-            "2 cautions and no red flags in 8 of 12 checks. Not run: top 10 wallets, biggest wallet, mint and freeze control and developer wallet.",
+            "2 cautions and no red flags in 8 of 12 checks. Waived: pool money against market cap. Not run: top 10 wallets, biggest wallet, mint and freeze control and developer wallet.",
             report.headline,
         )
         assertEquals("Top holders aren't in CoinGecko's data for this chain.", report.reasons.single { it.check == Check.TOP10 }.text)

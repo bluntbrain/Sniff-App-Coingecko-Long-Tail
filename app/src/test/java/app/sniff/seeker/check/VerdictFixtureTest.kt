@@ -25,6 +25,8 @@ class VerdictFixtureTest {
             TokenParser.parsePools(live("$name-pools.json"), address, network),
             TokenParser.parseHolders(live("$name-top_holders.json")),
             TokenParser.parsePoolDetail(live("$name-pool.json")),
+            // The coin pages were saved later the same day, at about 15:15 UTC.
+            TokenParser.parseCoinPage(live("$name-coin.json")),
         ).copy(network = network)
         return VerdictRules.judge(facts, now)
     }
@@ -176,8 +178,9 @@ class VerdictFixtureTest {
         val report = report("usdt-eth", "eth", "0xdac17f958d2ee523a2206206994597c13d831ec7")
         assertTrue(VerdictRules.isBigListed(report.facts))
         assertEquals(Verdict.CAUTION, report.verdict)
+        assertEquals(3, report.facts.marketCapRank)
         assertEquals(
-            "3 cautions and no red flags in 10 of 12 checks. Not run: mint and freeze control and developer wallet.",
+            "3 cautions and no red flags in 10 of 12 checks. Waived: pool money against market cap. Not run: mint and freeze control and developer wallet.",
             report.headline,
         )
         assertEquals(
@@ -185,29 +188,70 @@ class VerdictFixtureTest {
                 "WARN: Top 10 wallets excluding identified pools: 46.2%. That's a lot in few hands.",
                 "WARN: One wallet that isn't an identified pool holds 18.9%.",
                 "WARN: CoinGecko doesn't say whether the liquidity in its main pool is locked.",
+                "WAIVED: Its pools hold about \$297M, 0.2% of its \$172.9B market cap. CoinGecko ranks this coin #3 by market cap. A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
                 "UNKNOWN: CoinGecko has no mint or freeze data for this token.",
                 "UNKNOWN: CoinGecko doesn't name a developer wallet for this token.",
-                "NEUTRAL: Its pools hold about \$297M, 0.2% of its \$172.9B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.",
             ),
-            report.lines().take(6),
+            report.lines().filterNot { it.startsWith("GOOD") },
         )
     }
 
     @Test
-    fun `USDC on Solana loses the market cap red flag and keeps the two that are about its contract and pool`() {
+    fun `USDC on Solana has its mint and freeze control and its market cap ratio waived, and is still danger for unlocked liquidity`() {
         val report = report("usdc-solana", "solana", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")
+        // Both signals are CoinGecko's own: rank 4, and "Stablecoins" in the coin page's categories.
+        assertEquals(4, report.facts.marketCapRank)
+        assertTrue(report.facts.isStablecoin)
         assertTrue(VerdictRules.isBigListed(report.facts))
-        val ratio = report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }
-        assertEquals(ReasonTone.NEUTRAL, ratio.tone)
-        assertEquals("Its pools hold about \$298.1M, 0.4% of its \$69.8B market cap. A big listed token trades mostly on exchanges, so this isn't counted against it.", ratio.text)
-        // Circle can mint and freeze USDC, and the main pool's liquidity is not locked. Those rules are unchanged.
-        assertEquals(Verdict.DANGER, report.verdict)
         assertEquals(
             listOf(
-                "Someone can still mint new tokens and freeze holders' tokens.",
-                "None of the liquidity in its main pool is locked. Whoever added it can take it out.",
+                "WAIVED: Its issuer can mint new tokens and freeze holders' tokens. CoinGecko classes this coin as a stablecoin, where that is by design, so it isn't counted as a red flag.",
+                "WAIVED: Its pools hold about \$298.1M, 0.4% of its \$69.8B market cap. CoinGecko ranks this coin #4 by market cap. A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
             ),
+            report.lines().filter { it.startsWith("WAIVED") },
+        )
+        // The waivers stop there. The main pool's liquidity is not locked, and that rule is unchanged.
+        assertEquals(Verdict.DANGER, report.verdict)
+        assertEquals(
+            listOf("None of the liquidity in its main pool is locked. Whoever added it can take it out."),
             report.reasons.filter { it.tone == ReasonTone.BAD }.map { it.text },
         )
+        assertEquals(
+            "1 red flag in 9 of 12 checks. One is enough. Waived: mint and freeze control and pool money against market cap. " +
+                "Not run: honeypot, price crash and developer wallet.",
+            report.headline,
+        )
+    }
+
+    // Bonk on Solana, saved from the live proxy on 10 December 2026 at about 15:15 UTC.
+
+    @Test
+    fun `Bonk on Solana has the market cap ratio waived and nothing else`() {
+        val report = report("bonk", "solana", "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263")
+        assertEquals(161, report.facts.marketCapRank)
+        assertEquals(false, report.facts.isStablecoin)
+        assertEquals(Verdict.CAUTION, report.verdict)
+        assertEquals("2 cautions and no red flags in 11 of 12 checks. Waived: pool money against market cap. Not run: honeypot.", report.headline)
+        assertEquals(
+            listOf(
+                "WARN: Top 10 wallets excluding identified pools: 41%. That's a lot in few hands.",
+                "WARN: CoinGecko doesn't say whether the liquidity in its main pool is locked.",
+                "WAIVED: Its pools hold about \$1.3M, 0.8% of its \$165.6M market cap. CoinGecko ranks this coin #161 by market cap. A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
+                "UNKNOWN: CoinGecko has no honeypot result for this token.",
+            ),
+            report.lines().filterNot { it.startsWith("GOOD") },
+        )
+        assertEquals(8, report.reasons.count { it.tone == ReasonTone.GOOD })
+    }
+
+    @Test
+    fun `the small tokens are far outside the top 200 and none of them is a stablecoin`() {
+        for ((name, rank) in listOf("two" to 2024)) {
+            val coin = TokenParser.parseCoinPage(live("$name-coin.json"))!!
+            assertEquals(rank, coin.rank)
+            assertEquals(false, CoinPage.STABLECOINS in coin.categories)
+        }
+        // Wrapped coins have no rank on CoinGecko, so nothing is waived for them.
+        assertEquals(null, TokenParser.parseCoinPage(live("cirbtc-coin.json"))!!.rank)
     }
 }

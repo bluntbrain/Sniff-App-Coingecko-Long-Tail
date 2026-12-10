@@ -138,6 +138,19 @@ object TokenParser {
         return TickerSearch(same)
     }
 
+    /** Reads the proxy's `/api/coins/{id}` answer. Null if the body is unusable. */
+    fun parseCoinPage(body: String): CoinPage? {
+        val coin = try {
+            JSONObject(body)
+        } catch (e: JSONException) {
+            return null
+        }
+        if (text(coin, "id") == null) return null
+        val list = coin.optJSONArray("categories")
+        val categories = if (list == null) emptyList() else (0 until list.length()).mapNotNull { i -> (list.opt(i) as? String)?.takeIf { it.isNotBlank() } }
+        return CoinPage(rank = number(coin, "market_cap_rank")?.toInt()?.takeIf { it > 0 }, categories = categories)
+    }
+
     /** "$WIF" and "wif" are the same ticker. */
     fun plainTicker(symbol: String): String = symbol.trim().removePrefix("$").lowercase()
 
@@ -248,6 +261,7 @@ object TokenParser {
         pools: PoolsPart?,
         holders: HoldersPart? = null,
         pool: PoolDetail? = null,
+        coin: CoinPage? = null,
     ) = TokenFacts(
         address = address,
         name = info?.name ?: token?.name,
@@ -281,6 +295,7 @@ object TokenParser {
         biggestPoolSharePct = pools?.biggestPoolSharePct,
         lockedLiquidityPct = pool?.lockedLiquidityPct,
         mainPoolUnreadable = pools?.mainPoolAddress != null && pool?.readable != true,
+        coinPage = coin,
     )
 
     private fun attributes(body: String): JSONObject? = try {
