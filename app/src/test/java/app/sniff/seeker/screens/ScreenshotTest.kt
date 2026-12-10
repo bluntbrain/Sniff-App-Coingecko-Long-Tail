@@ -1,0 +1,128 @@
+package app.sniff.seeker.screens
+
+import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.test.core.app.ApplicationProvider
+import app.sniff.seeker.CheckUiState
+import app.sniff.seeker.ExploreUiState
+import app.sniff.seeker.check.CheckOutcome
+import app.sniff.seeker.check.Explore
+import app.sniff.seeker.check.Networks
+import app.sniff.seeker.check.ProxyClient
+import app.sniff.seeker.check.ProxyResponse
+import app.sniff.seeker.check.TokenChecker
+import app.sniff.seeker.ui.ExploreScreen
+import app.sniff.seeker.ui.HomeScreen
+import app.sniff.seeker.ui.OnboardingScreen
+import app.sniff.seeker.ui.ResultScreen
+import app.sniff.seeker.ui.theme.SniffTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Draws the app's real screens to PNG files on a computer, with Robolectric and Roborazzi.
+ * No phone or emulator is involved, so this shows layout, colours and words, not behaviour.
+ *
+ * It only runs when asked:  ./gradlew testDebugUnitTest -Pscreenshots
+ * The files land in app/build/screenshots/.
+ *
+ * Limits: the mascot is drawn as its still poster, because a video cannot play here. Data
+ * on the Explore and result screens comes from the real answers saved in src/test/resources/live.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = PHONE)
+class ScreenshotTest {
+    @Before
+    fun setUp() {
+        assumeTrue("Run with -Pscreenshots to draw screenshots", System.getProperty("sniff.screenshots") == "true")
+        // No animations: every screen is drawn in its settled state, and the mascot as its poster.
+        Settings.Global.putFloat(
+            ApplicationProvider.getApplicationContext<android.app.Application>().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            0f,
+        )
+    }
+
+    private fun live(name: String): String =
+        checkNotNull(javaClass.getResourceAsStream("/live/$name")).bufferedReader().use { it.readText() }
+
+    private fun shot(name: String, dark: Boolean, content: @Composable () -> Unit) =
+        captureRoboImage("build/screenshots/$name.png") { SniffTheme(darkTheme = dark) { content() } }
+
+    @Composable
+    private fun Home() = HomeScreen(
+        state = CheckUiState(),
+        walletAddress = null,
+        onInputChange = {},
+        onPaste = {},
+        onScan = {},
+        onExplore = {},
+        onPickNetwork = {},
+        onCheck = {},
+        onOpenWallet = {},
+        onOpenAttribution = {},
+    )
+
+    @Test
+    fun homeLight() = shot("1-home-light", dark = false) { Home() }
+
+    @Test
+    fun homeDark() = shot("2-home-dark", dark = true) { Home() }
+
+    @Test
+    fun onboardingLight() = shot("3-onboarding-light", dark = false) { OnboardingScreen(onDone = {}) }
+
+    @Test
+    fun onboardingDark() = shot("3-onboarding-dark", dark = true) { OnboardingScreen(onDone = {}) }
+
+    @Test
+    fun exploreWithChainFilter() {
+        val networks = Explore.orderNetworks(Networks.learn(live("networks.json")))
+        val tokens = Explore.parse(live("eth-trending-pools.json"), "eth")
+        shot("4-explore-chain-filter", dark = false) {
+            ExploreScreen(
+                state = ExploreUiState(tokens = tokens, network = "eth", networks = networks),
+                checking = false,
+                checkProblem = null,
+                onPick = {},
+                onSelectNetwork = {},
+                onRefresh = {},
+                onBack = {},
+                onOpenAttribution = {},
+            )
+        }
+    }
+
+    /** USDT on Tron, judged by the app's own checker from the saved real answers. Tron has no holder data. */
+    @Test
+    @Config(sdk = [35], qualifiers = TALL)
+    fun resultOnTronWithoutHolders() {
+        val address = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+        val base = "/api/onchain/networks/tron/tokens/$address"
+        val files = mapOf(
+            "$base/info" to live("tron-usdt-info.json"),
+            base to live("tron-usdt-token.json"),
+            "$base/pools" to live("tron-usdt-pools.json"),
+        )
+        val client = ProxyClient { path, _ -> files[path]?.let { ProxyResponse(200, it) } ?: ProxyResponse(404, "{}") }
+        val outcome = runBlocking {
+            TokenChecker(client, now = { Instant.parse("2026-12-10T02:00:00Z") }).checkOn("tron", address)
+        }
+        val report = (outcome as CheckOutcome.Found).report
+        shot("5-result-tron-no-holders", dark = false) {
+            ResultScreen(report = report, onBack = {}, onOpenAttribution = {})
+        }
+    }
+}
+
+private const val PHONE = "w360dp-h800dp-xxhdpi"
+private const val TALL = "w360dp-h2300dp-xxhdpi"

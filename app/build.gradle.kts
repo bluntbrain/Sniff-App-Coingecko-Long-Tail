@@ -34,6 +34,17 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            // The screenshot test draws real screens on a computer and needs the app's resources.
+            isIncludeAndroidResources = true
+            all {
+                // Screenshots are only drawn when asked for: ./gradlew testDebugUnitTest -Pscreenshots
+                it.systemProperty("sniff.screenshots", project.hasProperty("screenshots").toString())
+                it.systemProperty("roborazzi.test.record", project.hasProperty("screenshots").toString())
+            }
+        }
+    }
 }
 
 dependencies {
@@ -57,6 +68,12 @@ dependencies {
     testImplementation(libs.junit)
     // Android ships org.json on the phone. Plain JVM unit tests need the real library.
     testImplementation(libs.org.json)
+    // Draws Compose screens to PNG files on a computer, for the screenshot test only.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
