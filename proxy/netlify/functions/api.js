@@ -54,6 +54,8 @@ const TTL_TOKEN = 60; // seconds
 const TTL_OHLCV = 3600;
 const TTL_SEARCH = 600; // coin search by ticker changes slowly
 const MAX_SEARCH_COINS = 25;
+const TTL_COIN = 3600; // a coin's rank and categories change slowly
+const MAX_COIN_CATEGORIES = 60;
 const TTL_NETWORKS = 3600; // how long CoinGecko's list of networks is kept
 const NETWORK_PAGES_MAX = 6; // the list is paged, 100 a page
 const NETWORK_RETRY_MS = 60 * 1000; // after a failed fetch, wait before asking again
@@ -66,6 +68,9 @@ const NETWORK_ID = /^[a-z0-9][a-z0-9_-]{0,49}$/;
 // Token and pool addresses on other networks: hex, base58, base64url, and "0x2::sui::SUI" style names.
 // No slashes, so an address can never add a path segment.
 const ANY_ADDRESS = /^[A-Za-z0-9][A-Za-z0-9_.:\-]{1,199}$/;
+// CoinGecko coin ids, such as "usd-coin". No slashes or dots, so an id can never add a path segment.
+const COIN_ID = /^[a-z0-9][a-z0-9_-]{0,99}$/;
+const COIN_NOT_AN_ID = ['markets', 'list', 'categories', 'top_gainers_losers'];
 const TIMEFRAMES = ['day', 'hour', 'minute'];
 const SAFE_VALUE = /^[A-Za-z0-9_.,:\-]{1,100}$/;
 
@@ -105,6 +110,15 @@ const ROUTES = [
   // CoinGecko's coin search, used to see whether a listed coin already uses a ticker.
   // Only the coin list is passed on, and only four fields of each coin.
   { path: '/search', ttl: TTL_SEARCH, query: ['query'], coinsOnly: true },
+  // One listed coin, by CoinGecko's own id. Used for its market cap rank and CoinGecko's categories
+  // (which is where "Stablecoins" comes from). The heavy parts are switched off upstream and only five fields are passed on.
+  {
+    path: '/coins/:coin',
+    ttl: TTL_COIN,
+    query: [],
+    fixed: [['community_data', 'false'], ['developer_data', 'false'], ['localization', 'false'], ['market_data', 'false'], ['sparkline', 'false'], ['tickers', 'false']],
+    coinOnly: true,
+  },
 ].map((r) => ({ ...r, parts: r.path.split('/').filter(Boolean) }));
 
 // "normal" and "careful" are the words the first published app sends. They stay so it keeps working.
@@ -209,6 +223,13 @@ function matchRoute(p) {
         // The network segment always comes first, so it is known here.
         const shape = network === DEFAULT_NETWORK ? BASE58 : ANY_ADDRESS;
         if (!shape.test(got)) error = error || 'invalid_address';
+      } else if (want === ':coin') {
+        // These are other CoinGecko endpoints under /coins, not coins. They stay closed.
+        if (COIN_NOT_AN_ID.includes(got)) {
+          ok = false;
+          break;
+        }
+        if (!COIN_ID.test(got)) error = error || 'invalid_coin';
       } else if (want === ':timeframe') {
         if (!TIMEFRAMES.includes(got)) error = error || 'invalid_timeframe';
       } else if (want !== got) {
@@ -239,6 +260,19 @@ function slimCoinSearch(parsed) {
       symbol: shortText(c && c.symbol, 40),
       market_cap_rank: c && Number.isInteger(c.market_cap_rank) ? c.market_cap_rank : null,
     })).filter((c) => c.id && c.symbol),
+  };
+}
+
+// A coin page is large. The app needs the rank and CoinGecko's categories, nothing else.
+function slimCoin(parsed) {
+  const c = parsed && typeof parsed === 'object' ? parsed : {};
+  const categories = Array.isArray(c.categories) ? c.categories : [];
+  return {
+    id: shortText(c.id, 100),
+    symbol: shortText(c.symbol, 40),
+    name: shortText(c.name, 100),
+    market_cap_rank: Number.isInteger(c.market_cap_rank) ? c.market_cap_rank : null,
+    categories: categories.map((x) => shortText(x, 80)).filter(Boolean).slice(0, MAX_COIN_CATEGORIES),
   };
 }
 
@@ -354,6 +388,7 @@ function buildQuery(route, params, networkValue) {
     out.push([name, s]);
   }
   if (route.network && networkValue) out.push([route.network, networkValue]);
+  if (route.fixed) out.push(...route.fixed);
   out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const qs = new URLSearchParams(out).toString();
   return qs.length > MAX_QUERY_CHARS ? null : qs;
@@ -438,6 +473,7 @@ async function handleCoinGecko(event, match) {
     text = JSON.stringify(parsed);
   }
   if (match.route.coinsOnly) text = JSON.stringify(slimCoinSearch(parsed));
+  if (match.route.coinOnly) text = JSON.stringify(slimCoin(parsed));
 
   if (cache.size >= MAX_CACHE_ENTRIES) {
     for (const [k, v] of cache) if (v.expires <= now) cache.delete(k);

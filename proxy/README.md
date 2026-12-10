@@ -48,7 +48,9 @@ All are `GET` and forward to `https://pro-api.coingecko.com/api/v3`. Anything el
 | `/api/onchain/search/pools` (`network=` one id, default `solana`, or `all` for every network) | 60s |
 | `/api/onchain/pools/megafilter` (`networks=` ids with commas, default `solana`) | 60s |
 | `/api/search` (`query=` a ticker, up to 128 characters) | 10 min |
+| `/api/coins/{id}` (`id` is CoinGecko's coin id, such as `usd-coin`) | 1 hour |
 
+- `/api/coins/{id}` is CoinGecko's coin page with the heavy parts switched off. No query is forwarded, and the answer is cut down to `{ "id", "symbol", "name", "market_cap_rank", "categories" }`. `categories` is CoinGecko's own list of category names; the app reads it to see whether CoinGecko classes a coin as a stablecoin. `/api/coins/markets`, `/api/coins/list` and the other endpoints under `/coins` stay closed.
 - `/api/search` is CoinGecko's coin search. Only `query` is forwarded, and the answer is cut down to `{ "coins": [{ "id", "name", "symbol", "market_cap_rank" }] }`, at most 25 coins. The app uses it to see whether a listed coin already uses a token's ticker.
 
 - `{network}` must be on CoinGecko's own list (`/onchain/networks`), which the function fetches and keeps for an hour. An unknown network is a 400 and is never sent upstream. `solana` is always allowed and never needs the list, so the Solana routes work exactly as before.

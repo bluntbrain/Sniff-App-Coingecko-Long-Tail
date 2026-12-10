@@ -967,6 +967,30 @@ test('coin search: only the query is forwarded and only four coin fields come ba
   assert.equal((await req('/api/search', { query: { query: 'x'.repeat(129) } })).statusCode, 400);
 });
 
+test('coin: only a plain coin id is taken, the heavy parts are off, and five fields come back', async () => {
+  _reset();
+  calls = [];
+  nextResponse = new Response(
+    JSON.stringify({
+      id: 'usd-coin', symbol: 'usdc', name: 'USDC', market_cap_rank: 7,
+      categories: ['Stablecoins', 'USD Stablecoin', 5, null],
+      description: { en: 'long text' }, links: { homepage: ['https://x'] }, market_data: { secret: 1 }, platforms: { solana: 'x' },
+    }),
+    { status: 200 },
+  );
+  const r = await req('/api/coins/usd-coin', { query: { tickers: 'true', vs: 'usd' } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls[0].url, 'https://pro-api.coingecko.com/api/v3/coins/usd-coin?community_data=false&developer_data=false&localization=false&market_data=false&sparkline=false&tickers=false');
+  assert.deepEqual(JSON.parse(r.body), { id: 'usd-coin', symbol: 'usdc', name: 'USDC', market_cap_rank: 7, categories: ['Stablecoins', 'USD Stablecoin'] });
+  calls = [];
+  for (const bad of ['/api/coins/USD-Coin', '/api/coins/a.b', '/api/coins/usd-coin/tickers', '/api/coins/markets', '/api/coins/list', '/api/coins/' + 'a'.repeat(101)]) {
+    const res = await req(bad);
+    assert.ok([400, 404].includes(res.statusCode), bad);
+  }
+  nextResponse = null;
+  assert.equal(calls.length, 0);
+});
+
 test('explain accepts the new verdict words and still takes the old ones', async () => {
   _reset();
   process.env.OPENROUTER_API_KEY = 'test-openrouter-value';
