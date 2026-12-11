@@ -124,6 +124,14 @@ class ScreenshotTest {
     @Config(sdk = [35], qualifiers = "w360dp-h340dp-xhdpi")
     fun addressBitcoinKeyboardUp() = shot("address-bitcoin-keyboard-up", dark = false) { HomeWith(bitcoinState, keyboardUp = true) }
 
+    private val junkState = CheckUiState(input = "hello123", problem = app.sniff.seeker.check.CheckMessages.badAddress())
+
+    @Test
+    fun addressJunkLight() = shot("address-junk-light", dark = false) { HomeWith(junkState, keyboardUp = false) }
+
+    @Test
+    fun addressJunkDark() = shot("address-junk-dark", dark = true) { HomeWith(junkState, keyboardUp = false) }
+
     @Test
     fun onboardingLight() = shot("3-onboarding-light", dark = false) { OnboardingScreen(onDone = {}) }
 

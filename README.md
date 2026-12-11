@@ -166,6 +166,7 @@ The verdict rules are the same on every chain. What differs is how the chain is 
 | A `0x` address (Ethereum, Base, BNB Chain, Polygon, Arbitrum and other EVM chains) | One search across every chain finds where it is a token. On one chain, it is checked there. On several, Sniff asks which one you mean and does not guess. |
 | An address from another chain CoinGecko covers (Tron, TON, Sui and so on) | The same one search finds its chain. |
 | A Bitcoin wallet address (`1...`, `3...`, `bc1...`) | Not checked. Sniff says it is a Bitcoin wallet address. CoinGecko's on-chain data has no Bitcoin network (it lists 222 networks and Bitcoin is not one), and Bitcoin has no token contracts or pools to read. A Bitcoin-backed token such as WBTC on Ethereum is checked like any other token. |
+| Text that is not an address (`hello123`, a word, a cut-off paste) | Caught on the phone, with no request sent. Sniff says it does not look like a token address and what one looks like: 32 to 44 base58 characters on Solana, `0x` plus 40 hex characters on EVM chains. The check is loose on purpose so it never turns away a real address from another chain: anything with a separator (`. : _ -`), only digits, a `0x` hex start, or 25 characters or more still goes to the search. |
 | An address with no pool anywhere | "Not enough data to check this", with the reason. No verdict is shown. |
 
 What each chain gets:

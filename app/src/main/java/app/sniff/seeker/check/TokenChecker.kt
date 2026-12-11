@@ -41,6 +41,8 @@ class TokenChecker(
      */
     suspend fun check(input: String): CheckOutcome {
         val text = input.trim()
+        // Text with no address shape at all is answered here. Nothing is sent for it.
+        if (!ChainDetector.looksLikeAddress(text)) return CheckOutcome.Failed(CheckMessages.badAddress())
         return when (val kind = ChainDetector.detect(text)) {
             is AddressKind.Solana -> checkOn(Networks.SOLANA, kind.address)
             is AddressKind.Bitcoin -> CheckOutcome.Failed(CheckMessages.bitcoinAddress())
@@ -181,7 +183,8 @@ object CheckMessages {
     fun badAddress() = CheckProblem(
         CheckProblemKind.BAD_ADDRESS,
         "That doesn't look like a token address",
-        "Sniff reads token addresses from Solana, Ethereum and the other chains CoinGecko covers. Copy the address again and paste the whole thing.",
+        "A Solana token address is 32 to 44 letters and digits. An Ethereum-style one is 0x followed by 40 letters and digits. " +
+            "Addresses from the other chains CoinGecko covers work too. Copy the address again and paste the whole thing.",
     )
 
     fun nothingShared() = CheckProblem(

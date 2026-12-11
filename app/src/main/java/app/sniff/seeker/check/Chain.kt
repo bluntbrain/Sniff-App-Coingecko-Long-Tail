@@ -51,6 +51,32 @@ object ChainDetector {
         }
     }
 
+    /**
+     * A first look, on the phone, before anything is asked of the proxy: could [input] be a
+     * token address at all? It is deliberately loose. It must never turn away a real address
+     * on a chain CoinGecko covers, so it only refuses text with no address shape whatsoever.
+     *
+     * The three shapes Sniff knows by heart always pass. For the rest, the rule was drawn
+     * from real token addresses on the non-EVM networks (Tron, TON, Sui, Aptos, Near,
+     * Stellar, Cardano, Hyperliquid, Injective and more). Every one of them has at least
+     * one of these: a separator (. : _ -), only digits, a 0x start with hex after it, or 25
+     * characters or more. Text with none of them, such as "hello123", is not an address.
+     */
+    fun looksLikeAddress(input: String): Boolean {
+        val text = input.trim()
+        if (EVM.matches(text) || isBitcoinSegwit(text) || isBitcoinLegacy(text)) return true
+        if (decodeBase58(text)?.size == 32 && text.length in 32..44) return true
+        if (!ANY.matches(text)) return false
+        return text.any { it in SEPARATORS } ||
+            text.all { it.isDigit() } ||
+            HEX_START.matches(text.substringBefore(':')) ||
+            text.length >= LONG_ENOUGH
+    }
+
+    private const val SEPARATORS = ".:_-"
+    private const val LONG_ENOUGH = 25
+    private val HEX_START = Regex("^0x[0-9a-fA-F]+$")
+
     /** Base58 to bytes, or null if a character is not base58. */
     fun decodeBase58(text: String): ByteArray? {
         if (text.isEmpty() || text.length > 64) return null
