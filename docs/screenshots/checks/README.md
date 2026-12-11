@@ -9,7 +9,7 @@ in `app/src/test/resources/live/checks/`. Nothing in those files was edited.
 
 | File | Token | What it shows |
 | --- | --- | --- |
-| `checks-usdc-solana-light.png`, `checks-usdc-solana-dark.png` | USDC on Solana | Caution. "3 cautions and no red flags in 12 of 15 checks", up from 9 of 12. The trading venue row is a caution: the ticker CoinGecko reports the most volume for is a DEX pool it marks stale and anomalous. Delisted and supply growth are clear. Community reports reads "Not run: no source" and is not in the count. |
+| `checks-usdc-solana-light.png`, `checks-usdc-solana-dark.png` | USDC on Solana | Caution. "2 cautions and no red flags in 12 of 15 checks", up from 9 of 12. Both cautions are about who holds it. Delisted, supply growth and trading venues are clear: the venue row names its biggest exchange ticker, on Binance. A DEX pool that CoinGecko marks stale and anomalous reports more volume, and is skipped because it is a pool. Community reports reads "Not run: no source" and is not in the count. |
 | `checks-claudia-light.png`, `checks-claudia-dark.png` | Claudia on Solana | Pass. "No red flags in 15 of 16 checks" (it has a launchpad row too). All three new rows are clear. |
 
 There is no picture of the delisted red flag or of supply growing over 10%: none of the saved
