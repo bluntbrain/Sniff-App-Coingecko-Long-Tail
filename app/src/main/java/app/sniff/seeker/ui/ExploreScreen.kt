@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.sniff.seeker.ExploreUiState
 import app.sniff.seeker.R
 import app.sniff.seeker.check.CheckProblem
+import app.sniff.seeker.check.Example
 import app.sniff.seeker.check.Explore
 import app.sniff.seeker.check.Networks
 import app.sniff.seeker.check.TrendingToken
@@ -254,7 +255,7 @@ private fun TokenRow(token: TrendingToken, enabled: Boolean, onClick: () -> Unit
 private val SAMPLE_NETWORKS = listOf("solana", "eth", "base", "bsc", "polygon_pos", "arbitrum")
 
 private val SAMPLE = listOf(
-    TrendingToken("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "Bonk", "BONK", 0.00002891, 12.4),
+    TrendingToken(Example.ADDRESS, Example.NAME, Example.SYMBOL, 0.01203, 12.4),
     TrendingToken("9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump", "Fartcoin", "FARTCOIN", 0.4512, -8.2),
     TrendingToken("7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump", "TwoStrangers", "TWO", 0.000664, 2319.57),
 )
