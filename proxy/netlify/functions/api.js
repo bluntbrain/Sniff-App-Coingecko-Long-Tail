@@ -138,6 +138,9 @@ const ROUTES = [
     ttl: TTL_TICKERS,
     query: ['order', 'include_exchange_logo'],
     allowed: { order: ['volume_desc', 'volume_asc', 'trust_score_desc', 'trust_score_asc'], include_exchange_logo: ['false'] },
+    // Pinned so a DEX ticker always names its pair by contract address and an exchange ticker by symbol.
+    // That is how the app tells the two apart: /exchanges lists DEXes as well, so it cannot.
+    fixed: [['dex_pair_format', 'contract_address']],
     slimWith: 'tickers',
   },
   // One listed coin, by CoinGecko's own id. Used for its market cap rank and CoinGecko's categories

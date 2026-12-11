@@ -1034,7 +1034,7 @@ test('tickers: only order and the logo switch are forwarded, each ticker is cut 
   nextResponse = new Response(JSON.stringify({ name: 'USDC', tickers: [ticker({}), ticker({ is_stale: 'yes', converted_volume: { usd: 'lots' }, market: null })] }), { status: 200 });
   const r = await req('/api/coins/usd-coin/tickers', { query: { order: 'volume_desc', include_exchange_logo: 'false', page: '7', exchange_ids: 'binance' } });
   assert.equal(r.statusCode, 200);
-  assert.equal(calls[0].url, `${CG}/coins/usd-coin/tickers?include_exchange_logo=false&order=volume_desc`);
+  assert.equal(calls[0].url, `${CG}/coins/usd-coin/tickers?dex_pair_format=contract_address&include_exchange_logo=false&order=volume_desc`);
   assert.deepEqual(JSON.parse(r.body), {
     tickers: [
       { base: 'USDC', target: 'USDT', market: { identifier: 'binance', name: 'Binance' }, converted_volume: { usd: 12345.6 }, trust_score: null, is_stale: false, is_anomaly: false, last_traded_at: '2026-12-11T04:00:00+00:00' },
