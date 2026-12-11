@@ -169,7 +169,8 @@ class ScreenshotTest {
             when {
                 path in files -> ProxyResponse(200, files.getValue(path))
                 path.startsWith("/api/onchain/networks/$network/pools/") -> ProxyResponse(200, poolPage)
-                path.startsWith("/api/coins/") -> ProxyResponse(200, coinPage)
+                // Only the coin page itself. These sets were saved before the tickers and chart were used.
+                path.startsWith("/api/coins/") && path.count { it == '/' } == 3 && path != "/api/coins/list" -> ProxyResponse(200, coinPage)
                 else -> ProxyResponse(404, "{}")
             }
         }
@@ -205,6 +206,53 @@ class ScreenshotTest {
     @Config(sdk = [35], qualifiers = VERDICT_TOP)
     fun resultWaivedStablecoinUsdcSolana() =
         verdictShot("verdict-usdc-solana-stablecoin-waived", "solana", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "usdc-solana")
+
+    /**
+     * The whole result screen with the delisted, supply growth and trading venue rows and the community
+     * reports row, from the full sets saved on 11 December 2026. Kept in docs/screenshots/checks.
+     */
+    private fun checksShot(name: String, network: String, address: String, prefix: String, coinId: String, dark: Boolean) {
+        val base = "/api/onchain/networks/$network/tokens/$address"
+        val coin = "/api/coins/$coinId"
+        val files = mapOf(
+            "$base/info" to "info", base to "token", "$base/pools" to "pools", "$base/top_holders" to "top_holders",
+            coin to "coin", "$coin/tickers" to "tickers", "$coin/market_chart" to "chart",
+        ).mapValues { live("checks/$prefix-${it.value}.json") }
+        val poolPage = live("checks/$prefix-pool.json")
+        val client = ProxyClient { path, query ->
+            when {
+                path in files -> ProxyResponse(200, files.getValue(path))
+                path.startsWith("/api/onchain/networks/$network/pools/") -> ProxyResponse(200, poolPage)
+                path == "/api/coins/list" -> ProxyResponse(200, live("checks/inactive-coins.json"))
+                path == "/api/exchanges" && query["page"] in setOf("1", "2", "3", "4") -> ProxyResponse(200, live("checks/exchanges-${query["page"]}.json"))
+                else -> ProxyResponse(404, "{}")
+            }
+        }
+        val outcome = runBlocking {
+            TokenChecker(client, now = { Instant.parse("2026-12-11T01:50:00Z") }).checkOn(network, address)
+        }
+        val report = (outcome as CheckOutcome.Found).report
+        shot(name, dark) { ResultScreen(report = report, onBack = {}, onOpenAttribution = {}) }
+    }
+
+    private val usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    private val claudia = "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM"
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERY_TALL)
+    fun checksUsdcSolanaLight() = checksShot("checks-usdc-solana-light", "solana", usdc, "usdc-solana", "usd-coin", dark = false)
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERY_TALL)
+    fun checksUsdcSolanaDark() = checksShot("checks-usdc-solana-dark", "solana", usdc, "usdc-solana", "usd-coin", dark = true)
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERY_TALL)
+    fun checksClaudiaLight() = checksShot("checks-claudia-light", "solana", claudia, "claudia", "claudia-2", dark = false)
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERY_TALL)
+    fun checksClaudiaDark() = checksShot("checks-claudia-dark", "solana", claudia, "claudia", "claudia-2", dark = true)
 
     @Test
     @Config(sdk = [35], qualifiers = VERY_TALL)
