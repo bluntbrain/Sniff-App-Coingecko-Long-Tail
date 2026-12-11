@@ -68,6 +68,17 @@ data class TokenFacts(
     val rateLimited: Boolean = false,
     /** CoinGecko's own page for the listed coin. Null when the token is not listed or the page could not be read. */
     val coinPage: CoinPage? = null,
+    /**
+     * True when the coin's id is in CoinGecko's list of coins it no longer lists, false when the list
+     * was read and the id is not in it. Null when there is no coin id or the list could not be read.
+     */
+    val coinDelisted: Boolean? = null,
+    /** Supply at the two ends of CoinGecko's 30 day chart. Null when it could not be worked out. */
+    val supplyTrend: SupplyTrend? = null,
+    /** True when the 30 day chart was asked for and could not be read at all. */
+    val supplyChartUnreadable: Boolean = false,
+    /** Where the coin trades, from CoinGecko's tickers. Null when there is no coin id or the call failed. */
+    val markets: TickerMarkets? = null,
 ) {
     /** CoinGecko's market cap rank for the coin, 1 being the biggest. Null when it gives none. */
     val marketCapRank: Int? get() = coinPage?.rank
@@ -93,6 +104,31 @@ data class CoinPage(val rank: Int?, val categories: List<String>) {
     }
 }
 
+/**
+ * Supply implied from CoinGecko's chart: market cap divided by price at the first and the last point
+ * where both are above zero. It is not CoinGecko's official circulating supply figure.
+ */
+data class SupplyTrend(val firstSupply: Double, val lastSupply: Double, val days: Long) {
+    val changePct: Double get() = (lastSupply - firstSupply) / firstSupply * 100
+}
+
+/** The ticker with the most volume, and how CoinGecko marks it. */
+data class TopTicker(val market: String, val stale: Boolean, val anomaly: Boolean)
+
+/**
+ * What the coin's tickers say. Exchange volume counts only tickers on a venue in CoinGecko's exchange
+ * list whose pair is named by symbol. A pair named by contract address is a DEX pool and is left out.
+ */
+data class TickerMarkets(
+    val tickerCount: Int,
+    /** Null when no ticker has a volume above zero. */
+    val top: TopTicker?,
+    /** Null when the exchange list could not be read, so no venue could be ranked. */
+    val exchangeVolumeUsd: Double? = null,
+    /** The part of [exchangeVolumeUsd] on venues ranked below the line, or with no rank. */
+    val lowRankVolumeUsd: Double? = null,
+)
+
 /** A CoinGecko-listed coin that uses the same ticker as the token being checked. */
 data class ListedCoin(val id: String, val name: String?, val rank: Int)
 
@@ -112,9 +148,10 @@ enum class Verdict { PASS, CAUTION, DANGER }
 /**
  * BAD is a red flag, WARN a caution, UNKNOWN a check that did not run, GOOD a check that came back clear.
  * WAIVED is a fact that would be a red flag on an ordinary token and is not counted on this one, for a
- * reason the result states. It is never shown as clear.
+ * reason the result states. It is never shown as clear. NO_SOURCE is a check Sniff has no data source
+ * for at all: it is shown so nobody assumes it was done, and it is never counted as a check.
  */
-enum class ReasonTone { BAD, WARN, WAIVED, UNKNOWN, NEUTRAL, GOOD }
+enum class ReasonTone { BAD, WARN, WAIVED, UNKNOWN, NO_SOURCE, NEUTRAL, GOOD }
 
 /** The checks Sniff runs. [label] is how a check is named when it did not run. */
 enum class Check(val label: String) {
@@ -131,6 +168,10 @@ enum class Check(val label: String) {
     SUPPLY("supply in circulation"),
     TICKER("ticker match"),
     LAUNCHPAD("launchpad"),
+    DELISTED("delisted while trading"),
+    SUPPLY_GROWTH("supply growth"),
+    VENUES("trading venues"),
+    COMMUNITY("community reports"),
 }
 
 data class Reason(val tone: ReasonTone, val text: String, val check: Check? = null)

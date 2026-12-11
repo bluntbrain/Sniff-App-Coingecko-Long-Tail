@@ -90,17 +90,22 @@ class TokenCheckerTest {
         assertEquals(Verdict.PASS, report.verdict)
         // The sample token answer has no market cap, so the two checks that need one are named as not run.
         assertEquals(
-            "No red flags in 9 of 12 checks. Not run: honeypot, pool money against market cap and supply in circulation.",
+            "No red flags in 9 of 15 checks. Not run: honeypot, pool money against market cap, delisted while trading, supply in circulation, supply growth and trading venues. No source: community reports.",
             report.headline,
         )
         assertEquals("Bonk", report.facts.name)
         assertEquals(99.5, report.facts.lockedLiquidityPct!!, 0.0)
         assertEquals(18.0, VerdictRules.concentration(report.facts)!!.top10ExPoolsPct, 0.0001)
         assertEquals(
-            setOf("GET $base", "GET $base/info", "GET $base/pools", "GET $base/top_holders", "GET $poolPage", "GET /api/coins/bonk"),
+            setOf(
+                "GET $base", "GET $base/info", "GET $base/pools", "GET $base/top_holders", "GET $poolPage",
+                "GET /api/coins/bonk", "GET /api/coins/bonk/tickers", "GET /api/coins/bonk/market_chart",
+                // The two daily lists. One try each: they failed here, so nothing was kept.
+                "GET /api/coins/list", "GET /api/exchanges",
+            ),
             requests.toSet(),
         )
-        assertEquals(6, requests.size)
+        assertEquals(10, requests.size)
         // The coin page was a 404 here. A listed token with no coin page has no rank and is no stablecoin.
         assertEquals(null, report.facts.coinPage)
         assertEquals(false, report.facts.isStablecoin)

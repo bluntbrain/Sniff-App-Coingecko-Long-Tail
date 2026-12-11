@@ -50,7 +50,13 @@ class VerdictRulesTest {
         mainPoolAddress = pool,
         biggestPoolSharePct = 60.0,
         lockedLiquidityPct = 99.0,
+        coinDelisted = false,
+        supplyTrend = SupplyTrend(firstSupply = 1_000_000_000.0, lastSupply = 1_000_000_000.0, days = 30),
+        markets = TickerMarkets(tickerCount = 12, top = TopTicker("Binance", stale = false, anomaly = false), exchangeVolumeUsd = 1_000_000.0, lowRankVolumeUsd = 100_000.0),
     )
+
+    /** The rows that are checks. The community reports row has no source and is not one. */
+    private val TokenReport.checks get() = reasons.filter { it.tone != ReasonTone.NO_SOURCE }
 
     private fun judge(facts: TokenFacts) = VerdictRules.judge(facts, now)
     private fun TokenReport.of(check: Check) = reasons.single { it.check == check }
@@ -59,8 +65,9 @@ class VerdictRulesTest {
     fun `everything clear is a pass that says how many checks ran`() {
         val report = judge(healthy())
         assertEquals(Verdict.PASS, report.verdict)
-        assertEquals("No red flags in 12 of 12 checks.", report.headline)
-        assertTrue(report.reasons.all { it.tone == ReasonTone.GOOD })
+        assertEquals("No red flags in 15 of 15 checks. No source: community reports.", report.headline)
+        assertEquals(15, report.checks.size)
+        assertTrue(report.checks.all { it.tone == ReasonTone.GOOD })
     }
 
     @Test
@@ -75,7 +82,7 @@ class VerdictRulesTest {
         val report = judge(healthy().copy(honeypot = Honeypot.UNKNOWN, marketCapUsd = null))
         assertEquals(Verdict.PASS, report.verdict)
         assertEquals(
-            "No red flags in 9 of 12 checks. Not run: honeypot, pool money against market cap and supply in circulation.",
+            "No red flags in 12 of 15 checks. Not run: honeypot, pool money against market cap and supply in circulation. No source: community reports.",
             report.headline,
         )
     }
@@ -109,7 +116,7 @@ class VerdictRulesTest {
             healthy().copy(liquidityUsd = 200_000.0, marketCapUsd = 30_000_000.0, fdvUsd = 30_000_000.0),
             healthy().copy(lockedLiquidityPct = 0.0),
             healthy().copy(priceChange24hPct = -55.0),
-            healthy().copy(coinId = null, listedOnCoinGecko = false, tickerSearch = TickerSearch(ListedCoin("good-dog", "Good Dog", 80))),
+            healthy().copy(coinDelisted = true),
         )
         reds.forEach { facts ->
             val report = judge(facts)
@@ -117,8 +124,13 @@ class VerdictRulesTest {
             assertEquals(1, report.reasons.count { it.tone == ReasonTone.BAD })
             assertTrue(report.reasons.none { it.tone == ReasonTone.UNKNOWN })
             assertEquals(ReasonTone.BAD, report.reasons.first().tone)
-            assertTrue(report.headline, report.headline.startsWith("1 red flag in 12 of 12 checks. One is enough."))
+            assertTrue(report.headline, report.headline.startsWith("1 red flag in 15 of 15 checks. One is enough."))
         }
+        // A copied ticker is a red flag too. That token has no CoinGecko coin, so the three listed-coin checks do not run on it.
+        val copied = judge(healthy().copy(coinId = null, listedOnCoinGecko = false, tickerSearch = TickerSearch(ListedCoin("good-dog", "Good Dog", 80))))
+        assertEquals(Verdict.DANGER, copied.verdict)
+        assertEquals(listOf(Check.TICKER), copied.reasons.filter { it.tone == ReasonTone.BAD }.map { it.check })
+        assertTrue(copied.headline, copied.headline.startsWith("1 red flag in 12 of 15 checks. One is enough."))
     }
 
     @Test
@@ -176,7 +188,7 @@ class VerdictRulesTest {
         assertEquals("CoinGecko has no holder data for this token.", report.of(Check.TOP10).text)
         assertEquals(ReasonTone.UNKNOWN, report.of(Check.BIGGEST_WALLET).tone)
         assertEquals(
-            "Not a pass: a main check could not run. 10 of 12 checks ran. Not run: top 10 wallets and biggest wallet.",
+            "Not a pass: a main check could not run. 13 of 15 checks ran. Not run: top 10 wallets and biggest wallet. No source: community reports.",
             report.headline,
         )
         assertFalse(report.of(Check.TOP10).text.any { it.isDigit() })
@@ -236,8 +248,8 @@ class VerdictRulesTest {
                 "A coin that big trades mostly on exchanges, so this isn't counted as a red flag.",
             report.of(Check.LIQUIDITY_VS_CAP).text,
         )
-        assertEquals("No red flags in 12 of 12 checks. Waived: pool money against market cap.", report.headline)
-        assertEquals(11, report.reasons.count { it.tone == ReasonTone.GOOD })
+        assertEquals("No red flags in 15 of 15 checks. Waived: pool money against market cap. No source: community reports.", report.headline)
+        assertEquals(14, report.reasons.count { it.tone == ReasonTone.GOOD })
 
         // The line is CoinGecko's top 200 by market cap. Rank 200 is in, 201 is out.
         fun ranked(rank: Int?) = judge(big.copy(coinPage = CoinPage(rank, emptyList()))).of(Check.LIQUIDITY_VS_CAP).tone
@@ -288,7 +300,7 @@ class VerdictRulesTest {
             both.of(Check.AUTHORITIES).text,
         )
         assertEquals(Verdict.PASS, both.verdict)
-        assertEquals("No red flags in 12 of 12 checks. Waived: mint and freeze control.", both.headline)
+        assertEquals("No red flags in 15 of 15 checks. Waived: mint and freeze control. No source: community reports.", both.headline)
         assertTrue(judge(healthy().copy(mintAuthority = "Issuer1", coinPage = stable)).of(Check.AUTHORITIES).text.startsWith("Its issuer can mint new tokens."))
         assertTrue(judge(healthy().copy(freezeAuthority = "Issuer1", coinPage = stable)).of(Check.AUTHORITIES).text.startsWith("Its issuer can freeze holders' tokens."))
 
@@ -322,7 +334,7 @@ class VerdictRulesTest {
             report.of(Check.LOCKED).text,
         )
         assertEquals(Verdict.PASS, report.verdict)
-        assertEquals("No red flags in 12 of 12 checks. Waived: locked liquidity.", report.headline)
+        assertEquals("No red flags in 15 of 15 checks. Waived: locked liquidity. No source: community reports.", report.headline)
 
         fun locked(facts: TokenFacts) = judge(facts).of(Check.LOCKED).tone
         // The same top 200 line as the market cap ratio.
@@ -351,7 +363,7 @@ class VerdictRulesTest {
         assertEquals(ReasonTone.UNKNOWN, report.of(Check.LIQUIDITY_VS_CAP).tone)
         assertEquals(ReasonTone.UNKNOWN, report.of(Check.SUPPLY).tone)
         assertEquals(Verdict.PASS, report.verdict)
-        assertTrue(report.headline.contains("Not run: pool money against market cap and supply in circulation."))
+        assertTrue(report.headline, report.headline.contains("Not run: pool money against market cap and supply in circulation."))
     }
 
     @Test
@@ -397,7 +409,7 @@ class VerdictRulesTest {
         fun only(facts: TokenFacts, check: Check): String {
             val report = judge(facts)
             assertEquals(Verdict.CAUTION, report.verdict)
-            assertEquals("1 caution and no red flags in ${report.reasons.count { it.tone != ReasonTone.UNKNOWN }} of ${report.reasons.size} checks.", report.headline)
+            assertEquals("1 caution and no red flags in ${report.checks.count { it.tone != ReasonTone.UNKNOWN }} of ${report.checks.size} checks. No source: community reports.", report.headline)
             assertEquals(ReasonTone.WARN, report.of(check).tone)
             return report.of(check).text
         }
@@ -428,7 +440,7 @@ class VerdictRulesTest {
         assertTrue(judge(healthy()).reasons.none { it.check == Check.LAUNCHPAD })
         val graduated = judge(healthy().copy(launchpadGraduated = true))
         assertEquals(Verdict.PASS, graduated.verdict)
-        assertEquals("No red flags in 13 of 13 checks.", graduated.headline)
+        assertEquals("No red flags in 16 of 16 checks. No source: community reports.", graduated.headline)
     }
 
     @Test

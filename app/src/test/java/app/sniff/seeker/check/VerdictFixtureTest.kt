@@ -31,7 +31,18 @@ class VerdictFixtureTest {
         return VerdictRules.judge(facts, now)
     }
 
-    private fun TokenReport.lines() = reasons.map { "${it.tone}: ${it.text}" }
+    /**
+     * The three listed-coin checks came after these files were saved, so there are no tickers, chart or
+     * delisted list here. On this data they must read as not run, and they are left out of the lines below.
+     * ListedCoinFixtureTest runs them on full sets saved on 11 December.
+     */
+    private val later = setOf(Check.DELISTED, Check.SUPPLY_GROWTH, Check.VENUES)
+
+    private fun TokenReport.lines(): List<String> {
+        assertTrue(reasons.filter { it.check in later }.all { it.tone == ReasonTone.UNKNOWN })
+        assertEquals(ReasonTone.NO_SOURCE, reasons.single { it.check == Check.COMMUNITY }.tone)
+        return reasons.filter { it.check !in later && it.check != Check.COMMUNITY }.map { "${it.tone}: ${it.text}" }
+    }
 
     @Test
     fun `cirBTC on Arc is danger and names the pool-excluded concentration and the 85 percent wallet`() {
@@ -46,7 +57,7 @@ class VerdictFixtureTest {
 
         assertEquals(Verdict.DANGER, report.verdict)
         assertEquals(
-            "2 red flags in 10 of 12 checks. One is enough. Not run: mint and freeze control and developer wallet.",
+            "2 red flags in 10 of 15 checks. One is enough. Not run: mint and freeze control, delisted while trading, developer wallet, supply growth and trading venues. No source: community reports.",
             report.headline,
         )
         assertEquals(
@@ -76,7 +87,7 @@ class VerdictFixtureTest {
     fun `TWO on Solana passes and says the honeypot check did not run`() {
         val report = report("two", "solana", "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump")
         assertEquals(Verdict.PASS, report.verdict)
-        assertEquals("No red flags in 12 of 13 checks. Not run: honeypot.", report.headline)
+        assertEquals("No red flags in 12 of 16 checks. Not run: honeypot, delisted while trading, supply growth and trading venues. No source: community reports.", report.headline)
         assertEquals(
             listOf(
                 "UNKNOWN: CoinGecko has no honeypot result for this token.",
@@ -102,7 +113,7 @@ class VerdictFixtureTest {
     fun `CLAUDIA on Solana passes and says the honeypot check did not run`() {
         val report = report("claudia", "solana", "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM")
         assertEquals(Verdict.PASS, report.verdict)
-        assertEquals("No red flags in 12 of 13 checks. Not run: honeypot.", report.headline)
+        assertEquals("No red flags in 12 of 16 checks. Not run: honeypot, delisted while trading, supply growth and trading venues. No source: community reports.", report.headline)
         assertEquals(
             listOf(
                 "UNKNOWN: CoinGecko has no honeypot result for this token.",
@@ -128,7 +139,7 @@ class VerdictFixtureTest {
     fun `TripleT on Solana passes and says the honeypot check did not run`() {
         val report = report("triplet", "solana", "J8PSdNP3QewKq2Z1JJJFDMaqF7KcaiJhR7gbr5KZpump")
         assertEquals(Verdict.PASS, report.verdict)
-        assertEquals("No red flags in 12 of 13 checks. Not run: honeypot.", report.headline)
+        assertEquals("No red flags in 12 of 16 checks. Not run: honeypot, delisted while trading, supply growth and trading venues. No source: community reports.", report.headline)
         assertEquals(
             listOf(
                 "UNKNOWN: CoinGecko has no honeypot result for this token.",
@@ -180,7 +191,7 @@ class VerdictFixtureTest {
         assertEquals(Verdict.CAUTION, report.verdict)
         assertEquals(3, report.facts.marketCapRank)
         assertEquals(
-            "3 cautions and no red flags in 10 of 12 checks. Waived: pool money against market cap. Not run: mint and freeze control and developer wallet.",
+            "3 cautions and no red flags in 10 of 15 checks. Waived: pool money against market cap. Not run: mint and freeze control, delisted while trading, developer wallet, supply growth and trading venues. No source: community reports.",
             report.headline,
         )
         assertEquals(
@@ -223,8 +234,7 @@ class VerdictFixtureTest {
         )
         assertEquals(Verdict.CAUTION, report.verdict)
         assertEquals(
-            "2 cautions and no red flags in 9 of 12 checks. Waived: mint and freeze control, pool money against market cap and locked liquidity. " +
-                "Not run: honeypot, price crash and developer wallet.",
+            "2 cautions and no red flags in 9 of 15 checks. Waived: mint and freeze control, pool money against market cap and locked liquidity. Not run: honeypot, price crash, delisted while trading, developer wallet, supply growth and trading venues. No source: community reports.",
             report.headline,
         )
         // Take away CoinGecko's classification and all of it is back: the same data is danger.
@@ -241,7 +251,7 @@ class VerdictFixtureTest {
         assertEquals(161, report.facts.marketCapRank)
         assertEquals(false, report.facts.isStablecoin)
         assertEquals(Verdict.CAUTION, report.verdict)
-        assertEquals("2 cautions and no red flags in 11 of 12 checks. Waived: pool money against market cap. Not run: honeypot.", report.headline)
+        assertEquals("2 cautions and no red flags in 11 of 15 checks. Waived: pool money against market cap. Not run: honeypot, delisted while trading, supply growth and trading venues. No source: community reports.", report.headline)
         assertEquals(
             listOf(
                 "WARN: Top 10 wallets excluding identified pools: 41%. That's a lot in few hands.",

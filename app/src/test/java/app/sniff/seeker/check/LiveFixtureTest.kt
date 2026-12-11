@@ -69,7 +69,7 @@ class LiveFixtureTest {
         val report = VerdictRules.judge(facts, now)
         // CoinGecko ranks Bonk #161, inside the top 200, so its pools being under 2% of its market cap is waived.
         assertEquals(Verdict.CAUTION, report.verdict)
-        assertEquals("2 cautions and no red flags in 11 of 12 checks. Waived: pool money against market cap. Not run: honeypot.", report.headline)
+        assertEquals("2 cautions and no red flags in 11 of 15 checks. Waived: pool money against market cap. Not run: honeypot, delisted while trading, supply growth and trading venues. No source: community reports.", report.headline)
         assertEquals(ReasonTone.WAIVED, report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }.tone)
         // The same data without the coin page: no rank, so nothing is waived and the red flag fires.
         val unranked = VerdictRules.judge(facts.copy(coinPage = null), now)

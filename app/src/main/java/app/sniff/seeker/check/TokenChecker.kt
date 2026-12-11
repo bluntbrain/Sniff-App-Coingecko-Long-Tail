@@ -32,6 +32,8 @@ class TokenChecker(
     private val now: () -> Instant = Instant::now,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val resolver: NetworkResolver = NetworkResolver(client, io),
+    /** The daily reference lists. Shared by every check this checker runs. */
+    private val reference: ReferenceData = ReferenceData(client, now),
 ) {
     /**
      * Checks whatever was pasted. A Solana address goes straight to Solana, as it always
@@ -100,14 +102,27 @@ class TokenChecker(
         val coinId = (infoPart?.coinId ?: tokenPart?.coinId)
         val listed = coinId != null
         val mainPool = poolsPart?.mainPoolAddress?.takeIf { ANY_ADDRESS.matches(it) }
-        val (poolPage, search, coinPage) = coroutineScope {
-            val coin = async { if (coinId == null || !COIN_ID.matches(coinId)) Fetched(NOT_ASKED, null) else fetch("$COIN_PATH/$coinId") }
+        // A listed coin also gets its tickers and its 30 day chart, and is looked up in the two daily
+        // reference lists. Those lists come from memory or disk, not from a call per check.
+        val coinPath = coinId?.takeIf { COIN_ID.matches(it) }?.let { "$COIN_PATH/$it" }
+        val round = coroutineScope {
+            val coin = async { if (coinPath == null) Fetched(NOT_ASKED, null) else fetch(coinPath) }
+            val tickers = async {
+                if (coinPath == null) Fetched(NOT_ASKED, null)
+                else fetch("$coinPath/tickers", mapOf("order" to "volume_desc", "include_exchange_logo" to "false"))
+            }
+            val chart = async { if (coinPath == null) Fetched(NOT_ASKED, null) else fetch("$coinPath/market_chart", mapOf("days" to "30")) }
+            val inactive = async { if (coinPath == null) null else withContext(io) { reference.inactiveCoinIds() } }
+            val ranks = async { if (coinPath == null) null else withContext(io) { reference.exchangeRanks() } }
             val pool = async { if (mainPool == null) Fetched(NOT_ASKED, null) else fetch("/api/onchain/networks/$network/pools/$mainPool") }
             val coins = async {
                 if (listed || symbol == null) Fetched(NOT_ASKED, null) else fetch(SEARCH_PATH, mapOf("query" to symbol))
             }
-            Triple(pool.await(), coins.await(), coin.await())
+            Round(pool.await(), coins.await(), coin.await(), tickers.await(), chart.await(), inactive.await(), ranks.await())
         }
+        val poolPage = round.pool
+        val search = round.search
+        val coinPage = round.coin
         val poolPart = poolPage.okBody()?.let(TokenParser::parsePoolDetail)
         val tickerSearch = if (symbol == null) null else search.okBody()?.let { TokenParser.parseTickerSearch(it, symbol) }
 
@@ -116,10 +131,24 @@ class TokenChecker(
         val facts = TokenParser.facts(address, infoPart, tokenPart, poolsPart, holdersPart, poolPart, coinPart).copy(
             network = network,
             tickerSearch = tickerSearch,
-            rateLimited = (all + poolPage + search + coinPage).any { it.status == 429 },
+            rateLimited = (all + poolPage + search + coinPage + round.tickers + round.chart).any { it.status == 429 },
+            coinDelisted = coinPath?.let { round.inactive?.contains(coinId) },
+            supplyTrend = round.chart.okBody()?.let(TokenParser::parseSupplyTrend),
+            supplyChartUnreadable = coinPath != null && round.chart.okBody() == null,
+            markets = round.tickers.okBody()?.let { TokenParser.parseTickers(it, round.ranks, VerdictRules.LOW_RANK_ABOVE) },
         )
         return CheckOutcome.Found(VerdictRules.judge(facts, now()))
     }
+
+    private class Round(
+        val pool: Fetched,
+        val search: Fetched,
+        val coin: Fetched,
+        val tickers: Fetched,
+        val chart: Fetched,
+        val inactive: Set<String>?,
+        val ranks: Map<String, Int?>?,
+    )
 
     private class Fetched(val status: Int?, val body: String?) {
         val networkFailed: Boolean get() = status == null

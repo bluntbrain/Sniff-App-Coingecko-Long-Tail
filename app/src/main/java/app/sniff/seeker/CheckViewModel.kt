@@ -19,6 +19,9 @@ import app.sniff.seeker.check.SharedLook
 import app.sniff.seeker.check.SharedNone
 import app.sniff.seeker.check.SharedResolver
 import app.sniff.seeker.check.SharedResult
+import app.sniff.seeker.check.DiskReferenceStore
+import app.sniff.seeker.check.ReferenceData
+import app.sniff.seeker.check.ReferenceFiles
 import app.sniff.seeker.check.TokenChecker
 import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Example
@@ -51,7 +54,7 @@ data class CheckUiState(
 
 class CheckViewModel : ViewModel() {
     private val client = HttpProxyClient()
-    private val checker = TokenChecker(client)
+    private val checker = TokenChecker(client, reference = ReferenceData(client, store = DiskReferenceStore { ReferenceFiles.dir }))
     private val alternatives = AlternativesFinder(client)
     private val explainer = Explainer(client)
     private val shared = SharedResolver(client)

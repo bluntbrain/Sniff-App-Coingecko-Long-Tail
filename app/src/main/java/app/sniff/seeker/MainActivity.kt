@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.sniff.seeker.check.ReferenceFiles
 import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.HapticMap
 import app.sniff.seeker.feel.Onboarding
@@ -47,6 +48,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Where the two daily reference lists are kept, so they are not fetched again on every start.
+        ReferenceFiles.dir = cacheDir
         enableEdgeToEdge()
         // Only on a fresh start: after a rotation the same share must not run again.
         if (savedInstanceState == null) handleShare(intent)

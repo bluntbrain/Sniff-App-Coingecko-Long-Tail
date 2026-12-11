@@ -62,8 +62,11 @@ class CoverageTest {
         assertEquals(37.5537, facts.top10HolderPct!!, 0.5)
         assertTrue(facts.topHolders.isNotEmpty())
         assertTrue(facts.priceChange24hPct != null)
-        // Info, token, pools, holders, the main pool's page and the coin page.
-        assertEquals(6, client.asked.size)
+        // Info, token, pools, holders, the main pool's page, the coin page, its tickers and its 30 day chart:
+        // eight for this token. Then one try at each of the two daily lists, which are not per-check calls.
+        assertEquals(10, client.asked.size)
+        assertEquals(1, client.asked.count { it == "/api/coins/list" })
+        assertEquals(1, client.asked.count { it == "/api/exchanges" })
         assertTrue("/api/coins/pepe" in client.asked)
         assertNull(Coverage.holdersGap(facts))
         assertNull(Coverage.dipGap(facts))
@@ -73,7 +76,7 @@ class CoverageTest {
         assertTrue(VerdictRules.isBigListed(facts))
         assertEquals(Verdict.CAUTION, report.verdict)
         assertEquals(
-            "2 cautions and no red flags in 10 of 12 checks. Waived: pool money against market cap. Not run: mint and freeze control and developer wallet.",
+            "2 cautions and no red flags in 10 of 15 checks. Waived: pool money against market cap. Not run: mint and freeze control, delisted while trading, developer wallet, supply growth and trading venues. No source: community reports.",
             report.headline,
         )
         val ratio = report.reasons.single { it.check == Check.LIQUIDITY_VS_CAP }
@@ -111,15 +114,16 @@ class CoverageTest {
         val facts = report.facts
         assertEquals("tron", facts.network)
         assertFalse(Coverage.of("tron").holders)
-        // No top_holders request on this chain: info, token, pools, the main pool's page and the coin page.
-        assertEquals(5, client.asked.size)
+        // No top_holders request on this chain: info, token, pools, the main pool's page, the coin page, its tickers
+        // and its 30 day chart. Then one try at each of the two daily lists.
+        assertEquals(9, client.asked.size)
         assertTrue(client.asked.none { it.endsWith("/top_holders") })
         assertNull(facts.top10HolderPct)
         assertEquals("Top holders aren't in CoinGecko's data for this chain.", Coverage.holdersGap(facts))
         // The missing part is named as not run. It is never read as a pass or as zero.
         assertTrue(report.enoughData)
         assertEquals(
-            "2 cautions and no red flags in 8 of 12 checks. Waived: pool money against market cap. Not run: top 10 wallets, biggest wallet, mint and freeze control and developer wallet.",
+            "2 cautions and no red flags in 8 of 15 checks. Waived: pool money against market cap. Not run: top 10 wallets, biggest wallet, mint and freeze control, delisted while trading, developer wallet, supply growth and trading venues. No source: community reports.",
             report.headline,
         )
         assertEquals("Top holders aren't in CoinGecko's data for this chain.", report.reasons.single { it.check == Check.TOP10 }.text)
@@ -147,7 +151,7 @@ class CoverageTest {
         val noPools = TokenFacts("x", network = "base", poolCount = 0)
         assertEquals("CoinGecko shows no trading pool for this token, so there are no price moves to read.", Coverage.dipGap(noPools))
         val judged = VerdictRules.judge(noPools, now)
-        assertTrue(judged.headline, judged.headline.startsWith("1 red flag in 2 of 12 checks. One is enough. Not run: top 10 wallets, biggest wallet,"))
+        assertTrue(judged.headline, judged.headline.startsWith("1 red flag in 2 of 15 checks. One is enough. Not run: top 10 wallets, biggest wallet,"))
 
         val nothing = VerdictRules.judge(TokenFacts("x", network = "eth"), now)
         assertFalse(nothing.enoughData)

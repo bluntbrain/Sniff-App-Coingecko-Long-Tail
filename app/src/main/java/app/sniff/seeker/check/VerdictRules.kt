@@ -8,6 +8,8 @@ import java.util.Locale
  * Sniff's verdict rules. Plain rules, no model: the same facts always give the same verdict.
  *
  * Every check ends in one of five states: a red flag, a caution, waived, clear, or not run.
+ * One more row, community reports, has no data source at all. It is shown as "no source" and is
+ * never counted as a check, run or not.
  *
  * - Any single red flag makes the verdict DANGER. Nothing is averaged.
  * - Otherwise any caution makes it CAUTION, and so does a main check that could not run.
@@ -79,6 +81,19 @@ object VerdictRules {
     /** Market cap divided by fully diluted value. */
     const val CIRCULATING_CAUTION_PCT = 50.0
 
+    /** Supply implied from the 30 day chart growing by more than this is a caution. */
+    const val SUPPLY_GROWTH_CAUTION_PCT = 10.0
+
+    /** An exchange ranked below this by CoinGecko's trust score, or not ranked at all, is a low-rank venue. */
+    const val LOW_RANK_ABOVE = 50
+
+    /** More than this share of exchange volume on low-rank venues is a caution. */
+    const val LOW_RANK_SHARE_PCT = 50.0
+
+    const val NO_COMMUNITY_SOURCE =
+        "Sniff has no source for community reports. CoinGecko removed its community data in August 2026 and " +
+            "nothing replaced it, so this was not checked."
+
     const val QUOTE_SIDE_NOTE =
         "This token is only the second coin in the pools we found, so the pool numbers here are a rough guide."
     const val RATE_LIMITED_NOTE =
@@ -131,11 +146,16 @@ object VerdictRules {
             lockedReason(facts),
             priceReason(facts),
             tickerReason(facts),
+            delistedReason(facts),
             developerReason(facts),
             poolsReason(facts, now),
             supplyReason(facts),
+            supplyGrowthReason(facts),
+            venuesReason(facts),
             launchpadReason(facts),
         )
+        // Shown with the rest, but it is not a check: it is left out of every count below.
+        val noSource = listOf(Reason(ReasonTone.NO_SOURCE, NO_COMMUNITY_SOURCE, Check.COMMUNITY))
 
         val reds = all.count { it.tone == ReasonTone.BAD }
         val cautions = all.count { it.tone == ReasonTone.WARN }
@@ -151,7 +171,8 @@ object VerdictRules {
 
         val ran = "${all.size - notRun.size} of ${all.size} checks"
         val missed = (if (waived.isEmpty()) "" else " Waived: ${list(waived.mapNotNull { it.check?.label })}.") +
-            if (notRun.isEmpty()) "" else " Not run: ${list(notRun.mapNotNull { it.check?.label })}."
+            (if (notRun.isEmpty()) "" else " Not run: ${list(notRun.mapNotNull { it.check?.label })}.") +
+            " No source: ${list(noSource.mapNotNull { it.check?.label })}."
         val headline = when {
             reds > 0 -> "${counted(reds, "red flag")} in $ran. One is enough.$missed"
             cautions > 0 -> "${counted(cautions, "caution")} and no red flags in $ran.$missed"
@@ -166,7 +187,7 @@ object VerdictRules {
             add(NOT_CHECKED_NOTE)
         }
         // Most serious first. sortedBy is stable.
-        return TokenReport(facts, verdict, all.sortedBy { it.tone.ordinal }, enoughData, headline, notes)
+        return TokenReport(facts, verdict, (all + noSource).sortedBy { it.tone.ordinal }, enoughData, headline, notes)
     }
 
     private fun top10Reason(facts: TokenFacts, spread: Concentration?): Reason {
@@ -323,6 +344,7 @@ object VerdictRules {
     }
 
     private fun tickerReason(facts: TokenFacts): Reason {
+        if (facts.coinDelisted == true) return clear(Check.TICKER, "This contract belongs to a CoinGecko coin, so nothing is borrowing its ticker.")
         if (facts.coinId != null || facts.listedOnCoinGecko == true) return clear(Check.TICKER, "CoinGecko lists this contract.")
         val search = facts.tickerSearch
             ?: return unknown(Check.TICKER, "Sniff couldn't check whether a listed coin already uses this ticker.")
@@ -331,6 +353,88 @@ object VerdictRules {
         val ticker = facts.symbol ?: "this ticker"
         val who = other.name?.let { "$it, rank #${other.rank}" } ?: "rank #${other.rank}"
         return red(Check.TICKER, "CoinGecko lists a different coin as $ticker ($who). This contract isn't it.")
+    }
+
+    /**
+     * Delisted is not the same fact as never listed. This speaks only about a contract that has a
+     * CoinGecko coin behind it, and only from CoinGecko's own list of coins it no longer lists.
+     */
+    private fun delistedReason(facts: TokenFacts): Reason {
+        if (facts.coinId == null) {
+            return unknown(Check.DELISTED, "There's no CoinGecko coin behind this token, so it can't have been delisted.")
+        }
+        val delisted = facts.coinDelisted
+            ?: return unknown(Check.DELISTED, "Sniff couldn't read CoinGecko's list of delisted coins, so this check did not run.")
+        if (!delisted) return clear(Check.DELISTED, "CoinGecko still lists this coin. It isn't on its list of delisted coins.")
+        val volume = facts.volume24hUsd
+        return when {
+            volume == null -> caution(Check.DELISTED, "CoinGecko has delisted this coin. Sniff couldn't see whether it still trades.")
+            volume > 0 -> red(Check.DELISTED, "CoinGecko has delisted this coin, but about ${usd(volume)} of it still traded in the last day.")
+            else -> caution(Check.DELISTED, "CoinGecko has delisted this coin. Sniff saw no trading in it in the last day.")
+        }
+    }
+
+    private fun supplyGrowthReason(facts: TokenFacts): Reason {
+        if (facts.coinId == null) {
+            return unknown(Check.SUPPLY_GROWTH, "There's no CoinGecko coin behind this token, so there is no supply history to check.")
+        }
+        val trend = facts.supplyTrend ?: return unknown(
+            Check.SUPPLY_GROWTH,
+            if (facts.supplyChartUnreadable) "Sniff couldn't read CoinGecko's 30 day chart for this coin, so this check did not run."
+            else "CoinGecko's 30 day chart has fewer than two points with both a price and a market cap for this coin, so Sniff couldn't tell how its supply moved.",
+        )
+        val pct = trend.changePct
+        val span = if (trend.days <= 1L) "the last day" else "the last ${trend.days} days"
+        val source = "That's implied from CoinGecko's market cap and price, not its official circulating supply."
+        return when {
+            pct > SUPPLY_GROWTH_CAUTION_PCT ->
+                caution(Check.SUPPLY_GROWTH, "Its supply grew about ${percent(pct)}% in $span. New tokens water down everyone who holds it. $source")
+            pct >= 0.05 -> clear(Check.SUPPLY_GROWTH, "Its supply grew about ${percent(pct)}% in $span. $source")
+            pct <= -0.05 -> clear(Check.SUPPLY_GROWTH, "Its supply shrank about ${percent(-pct)}% in $span. $source")
+            else -> clear(Check.SUPPLY_GROWTH, "Its supply is about the same as it was at the start of $span. $source")
+        }
+    }
+
+    /**
+     * Two halves in one row. The ticker half: is the ticker with the most volume marked stale or
+     * anomalous. The venue half: is most of the exchange volume on venues outside CoinGecko's top
+     * [LOW_RANK_ABOVE] by trust score rank. DEX tickers are not part of the venue half.
+     */
+    private fun venuesReason(facts: TokenFacts): Reason {
+        if (facts.coinId == null) {
+            return unknown(Check.VENUES, "There's no CoinGecko coin behind this token, so it has no exchange tickers to check.")
+        }
+        val markets = facts.markets
+            ?: return unknown(Check.VENUES, "Sniff couldn't read CoinGecko's tickers for this coin, so this check did not run.")
+        val top = markets.top
+            ?: return unknown(Check.VENUES, "CoinGecko shows no ticker with any volume for this coin, so there was nothing to check.")
+
+        val marked = when {
+            top.stale && top.anomaly -> "stale and anomalous"
+            top.stale -> "stale"
+            top.anomaly -> "anomalous"
+            else -> null
+        }
+        val tickerHalf =
+            if (marked != null) "CoinGecko marks its biggest ticker by volume, on ${top.market}, as $marked, so that volume may not be real."
+            else "Its biggest ticker by volume, on ${top.market}, isn't marked stale or anomalous."
+
+        val exchangeVolume = markets.exchangeVolumeUsd
+        val lowVolume = markets.lowRankVolumeUsd
+        val lowPct = if (exchangeVolume != null && lowVolume != null && exchangeVolume > 0) lowVolume / exchangeVolume * 100 else null
+        val venueHalf = when {
+            exchangeVolume == null || lowVolume == null ->
+                "Only the ticker half of this check ran: Sniff couldn't read CoinGecko's exchange list."
+            lowPct == null ->
+                "Only the ticker half of this check ran: CoinGecko shows no volume for it on an exchange it ranks, only DEX pools or unlisted venues."
+            lowPct > LOW_RANK_SHARE_PCT ->
+                "${percent(lowPct)}% of its exchange volume is on venues outside CoinGecko's top $LOW_RANK_ABOVE by trust rank."
+            else -> "${percent(100 - lowPct)}% of its exchange volume is on venues in CoinGecko's top $LOW_RANK_ABOVE by trust rank."
+        }
+        val fires = marked != null || (lowPct != null && lowPct > LOW_RANK_SHARE_PCT)
+        // The half that fired is said first.
+        val text = if (marked == null && fires) "$venueHalf $tickerHalf" else "$tickerHalf $venueHalf"
+        return if (fires) caution(Check.VENUES, text) else clear(Check.VENUES, text)
     }
 
     private fun developerReason(facts: TokenFacts): Reason {

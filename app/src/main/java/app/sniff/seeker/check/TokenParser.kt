@@ -151,6 +151,110 @@ object TokenParser {
         return CoinPage(rank = number(coin, "market_cap_rank")?.toInt()?.takeIf { it > 0 }, categories = categories)
     }
 
+    /** Reads the proxy's `/api/coins/list` answer into a set of coin ids. Null if the body is unusable. */
+    fun parseCoinIds(body: String): Set<String>? {
+        val ids = try {
+            JSONObject(body).optJSONArray("ids") ?: return null
+        } catch (e: JSONException) {
+            return null
+        }
+        return (0 until ids.length()).mapNotNullTo(HashSet(ids.length() * 2)) { i -> (ids.opt(i) as? String)?.takeIf { it.isNotEmpty() } }
+    }
+
+    /**
+     * Reads one page of the proxy's `/api/exchanges` answer: exchange id to its trust score rank,
+     * null where CoinGecko gives the exchange no rank. Null if the body is unusable.
+     */
+    fun parseExchanges(body: String): Map<String, Int?>? {
+        val list = try {
+            JSONObject(body).optJSONArray("exchanges") ?: return null
+        } catch (e: JSONException) {
+            return null
+        }
+        val out = HashMap<String, Int?>()
+        for (i in 0 until list.length()) {
+            val exchange = list.optJSONObject(i) ?: continue
+            val id = text(exchange, "id") ?: continue
+            out[id] = number(exchange, "trust_score_rank")?.toInt()?.takeIf { it > 0 }
+        }
+        return out
+    }
+
+    /**
+     * Reads the proxy's `/api/coins/{id}/market_chart` answer. Supply at a point is market cap divided
+     * by price. Only points where both are above zero are used. Null when fewer than two such points.
+     */
+    fun parseSupplyTrend(body: String): SupplyTrend? {
+        val (prices, caps) = try {
+            val chart = JSONObject(body)
+            (chart.optJSONArray("prices") ?: return null) to (chart.optJSONArray("market_caps") ?: return null)
+        } catch (e: JSONException) {
+            return null
+        }
+        // (time, supply) for every point that has both numbers.
+        val points = (0 until minOf(prices.length(), caps.length())).mapNotNull { i ->
+            val price = prices.optJSONArray(i) ?: return@mapNotNull null
+            val cap = caps.optJSONArray(i) ?: return@mapNotNull null
+            val at = price.optDouble(0)
+            val p = price.optDouble(1)
+            val c = cap.optDouble(1)
+            if (!at.isFinite() || at != cap.optDouble(0) || !p.isFinite() || !c.isFinite() || p <= 0 || c <= 0) null else at to c / p
+        }
+        if (points.size < 2) return null
+        val first = points.first()
+        val last = points.last()
+        if (last.first <= first.first) return null
+        return SupplyTrend(first.second, last.second, Math.round((last.first - first.first) / 86_400_000.0))
+    }
+
+    /** A pair side that is a contract address and not a ticker symbol. That is how a DEX ticker is written. */
+    fun isContractAddress(side: String?): Boolean = side != null && side.length >= 30
+
+    /**
+     * Reads the proxy's `/api/coins/{id}/tickers` answer. [exchangeRanks] is CoinGecko's exchange list
+     * (id to trust score rank), or null when it could not be read: then no venue is ranked.
+     * Null if the body is unusable.
+     */
+    fun parseTickers(body: String, exchangeRanks: Map<String, Int?>?, lowRankAbove: Int): TickerMarkets? {
+        val tickers = try {
+            JSONObject(body).optJSONArray("tickers") ?: return null
+        } catch (e: JSONException) {
+            return null
+        }
+        var top: TopTicker? = null
+        var topVolume = 0.0
+        var exchangeVolume = 0.0
+        var lowRankVolume = 0.0
+        var count = 0
+        for (i in 0 until minOf(tickers.length(), 100)) {
+            val ticker = tickers.optJSONObject(i) ?: continue
+            count++
+            val market = ticker.optJSONObject("market")
+            val volume = ticker.optJSONObject("converted_volume")?.let { money(it, "usd") } ?: continue
+            if (volume > topVolume) {
+                topVolume = volume
+                top = TopTicker(
+                    market = market?.let { text(it, "name") ?: text(it, "identifier") } ?: "an unnamed market",
+                    // Only a real true counts. A missing flag is not read as stale.
+                    stale = ticker.opt("is_stale") == true,
+                    anomaly = ticker.opt("is_anomaly") == true,
+                )
+            }
+            val venue = market?.let { text(it, "identifier") } ?: continue
+            if (exchangeRanks == null || !exchangeRanks.containsKey(venue)) continue
+            if (isContractAddress(text(ticker, "base")) || isContractAddress(text(ticker, "target"))) continue
+            exchangeVolume += volume
+            val rank = exchangeRanks[venue]
+            if (rank == null || rank > lowRankAbove) lowRankVolume += volume
+        }
+        return TickerMarkets(
+            tickerCount = count,
+            top = top,
+            exchangeVolumeUsd = if (exchangeRanks == null) null else exchangeVolume,
+            lowRankVolumeUsd = if (exchangeRanks == null) null else lowRankVolume,
+        )
+    }
+
     /** "$WIF" and "wif" are the same ticker. */
     fun plainTicker(symbol: String): String = symbol.trim().removePrefix("$").lowercase()
 

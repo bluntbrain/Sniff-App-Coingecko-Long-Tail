@@ -123,9 +123,17 @@ class ChainTest {
         assertEquals("solana", (outcome as CheckOutcome.Found).report.facts.network)
         val base = "/api/onchain/networks/solana/tokens/${Fixtures.ADDRESS}"
         val poolPage = "/api/onchain/networks/solana/pools/${Fixtures.POOL_1}"
-        assertEquals(setOf("$base/info", base, "$base/pools", "$base/top_holders", poolPage, "/api/coins/bonk"), client.asked.map { it.first }.toSet())
-        assertEquals(6, client.asked.size)
-        assertTrue(client.asked.all { it.second.isEmpty() })
+        val coin = "/api/coins/bonk"
+        assertEquals(
+            setOf("$base/info", base, "$base/pools", "$base/top_holders", poolPage, coin, "$coin/tickers", "$coin/market_chart", "/api/coins/list", "/api/exchanges"),
+            client.asked.map { it.first }.toSet(),
+        )
+        assertEquals(10, client.asked.size)
+        // No network is ever sent as a parameter: the token calls carry no query at all.
+        assertTrue(client.asked.filter { it.first.startsWith("/api/onchain/") }.all { it.second.isEmpty() })
+        assertEquals(mapOf("days" to "30"), client.asked.single { it.first == "$coin/market_chart" }.second)
+        assertEquals(mapOf("order" to "volume_desc", "include_exchange_logo" to "false"), client.asked.single { it.first == "$coin/tickers" }.second)
+        assertEquals(mapOf("status" to "inactive"), client.asked.single { it.first == "/api/coins/list" }.second)
     }
 
     @Test

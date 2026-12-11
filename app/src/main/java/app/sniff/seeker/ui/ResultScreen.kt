@@ -511,6 +511,7 @@ private fun toneLook(tone: ReasonTone): ToneLook {
         ReasonTone.WARN -> ToneLook(colors.careful, "Caution")
         ReasonTone.WAIVED -> ToneLook(colors.text, "Waived", hollow = true)
         ReasonTone.UNKNOWN -> ToneLook(colors.muted, "Not run")
+        ReasonTone.NO_SOURCE -> ToneLook(colors.muted, "Not run: no source", hollow = true)
         ReasonTone.NEUTRAL -> ToneLook(colors.muted, "Note")
         ReasonTone.GOOD -> ToneLook(colors.safe, "Clear")
     }
@@ -532,6 +533,7 @@ private fun tallyWord(tone: ReasonTone, n: Int): String = when (tone) {
     ReasonTone.WARN -> if (n == 1) "caution" else "cautions"
     ReasonTone.WAIVED -> "waived"
     ReasonTone.UNKNOWN -> "not run"
+    ReasonTone.NO_SOURCE -> "no source"
     ReasonTone.NEUTRAL -> if (n == 1) "note" else "notes"
     ReasonTone.GOOD -> "clear"
 }
