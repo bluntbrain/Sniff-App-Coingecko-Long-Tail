@@ -1,5 +1,8 @@
 # Result screen renders
 
+These pictures were drawn before the delisted, supply growth and trading venue checks existed, so they
+show 12 or 13 checks. The current rows are in [`../checks/`](../checks/README.md).
+
 ## cirBTC, before and after the verdict rebuild
 
 Both pictures are the real result screen drawn by the app's own code in the screenshot
