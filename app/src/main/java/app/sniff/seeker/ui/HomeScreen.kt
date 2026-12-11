@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -83,12 +85,18 @@ object HomeTags {
     const val EXPLORE = "home-explore"
     const val WALLET = "home-wallet"
     const val ATTRIBUTION = "home-attribution"
+    const val PROBLEM = "home-problem"
 }
 
 /**
  * The entry screen. It fits one screen and does not scroll: the mascot takes whatever
  * height is left over, so it is big on a tall phone and smaller on a short one. While
  * the keyboard is up only the address card is kept, so the Check button stays in view.
+ *
+ * A problem is the one thing that is never dropped. An answer Sniff works out on the phone
+ * (a Bitcoin address, or text that is no address) comes back at once, with the keyboard still
+ * up. So a check puts the keyboard away, and if it is up all the same the note is shown in
+ * the space above the card.
  */
 @Composable
 fun HomeScreen(
@@ -104,10 +112,20 @@ fun HomeScreen(
     onOpenWallet: () -> Unit,
     onOpenAttribution: () -> Unit,
     modifier: Modifier = Modifier,
+    /** True while the on-screen keyboard is up. A parameter so the keyboard-up layout can be drawn in a test. */
+    keyboardUp: Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0,
 ) {
     val colors = Biscuit.colors
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val typing = keyboardUp
     val choices = state.choices
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Put the keyboard away first, so the answer is not hidden behind it.
+    val check = {
+        focus.clearFocus()
+        keyboard?.hide()
+        onCheck()
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -148,6 +166,11 @@ fun HomeScreen(
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         ChainChooser(choices, enabled = !state.loading, onPickNetwork, onOpenAttribution, fromPost = state.fromPost)
                     }
+                } else if (state.problem != null && typing) {
+                    // The keyboard is still up. The note takes the space above the card and scrolls if it has to.
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Bottom) {
+                        ProblemNote(state.problem, Modifier.testTag(HomeTags.PROBLEM), compact = true)
+                    }
                 } else if (!typing) {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         val height = minOf(maxHeight, MASCOT_MAX)
@@ -171,7 +194,7 @@ fun HomeScreen(
 
             if (!typing && choices == null) {
                 if (state.problem != null) {
-                    ProblemNote(state.problem, compact = true)
+                    ProblemNote(state.problem, Modifier.testTag(HomeTags.PROBLEM), compact = true)
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -215,7 +238,7 @@ fun HomeScreen(
                 AddressField(
                     value = state.input,
                     onValueChange = onInputChange,
-                    onDone = onCheck,
+                    onDone = check,
                     onPaste = onPaste,
                     enabled = !state.loading,
                 )
@@ -229,7 +252,7 @@ fun HomeScreen(
                     )
                     BiscuitButton(
                         text = if (state.loading) "Sniffing…" else "Check",
-                        onClick = onCheck,
+                        onClick = check,
                         enabled = !state.loading && state.input.isNotEmpty(),
                         modifier = Modifier.weight(1.3f).testTag(HomeTags.CHECK),
                     )

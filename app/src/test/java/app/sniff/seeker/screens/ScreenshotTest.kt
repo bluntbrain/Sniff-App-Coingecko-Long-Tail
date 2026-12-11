@@ -104,6 +104,26 @@ class ScreenshotTest {
     @Config(sdk = [35], qualifiers = WIDE)
     fun homeWideDark() = shot("home-412x915-dark", dark = true) { Home() }
 
+    @Composable
+    private fun HomeWith(state: CheckUiState, keyboardUp: Boolean) =
+        HomeScreen(state, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, keyboardUp = keyboardUp)
+
+    private val bitcoinState = CheckUiState(
+        input = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh",
+        problem = app.sniff.seeker.check.CheckMessages.bitcoinAddress(),
+    )
+
+    @Test
+    fun addressBitcoinLight() = shot("address-bitcoin-light", dark = false) { HomeWith(bitcoinState, keyboardUp = false) }
+
+    @Test
+    fun addressBitcoinDark() = shot("address-bitcoin-dark", dark = true) { HomeWith(bitcoinState, keyboardUp = false) }
+
+    /** The layout the phone uses while the keyboard is up. The keyboard itself is not drawn here: 340dp is the space it leaves. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h340dp-xhdpi")
+    fun addressBitcoinKeyboardUp() = shot("address-bitcoin-keyboard-up", dark = false) { HomeWith(bitcoinState, keyboardUp = true) }
+
     @Test
     fun onboardingLight() = shot("3-onboarding-light", dark = false) { OnboardingScreen(onDone = {}) }
 

@@ -7,7 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import app.sniff.seeker.ui.screenInsets
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import app.sniff.seeker.CheckUiState
@@ -85,6 +88,45 @@ class HomeFitTest {
     @Test @Config(qualifiers = "w360dp-h568dp-xhdpi")
     fun fitsSmallPhoneWithProblem() =
         measure(CheckUiState(input = "abc", problem = CheckMessages.badAddress()), dark = false, minMascot = 0)
+
+    /**
+     * The keyboard is up and Sniff has just answered on the phone, as it does for a Bitcoin
+     * address. The note must be on screen, above the address card, with Check still in view.
+     * The 300dp height is a 360x640 phone with a keyboard taking the lower half.
+     */
+    @Test @Config(qualifiers = "w360dp-h300dp-xhdpi")
+    fun aProblemShowsWhileTheKeyboardIsUp() {
+        val problem = CheckMessages.bitcoinAddress()
+        compose.setContent {
+            SniffTheme(darkTheme = false) {
+                HomeScreen(
+                    CheckUiState(input = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", problem = problem),
+                    null, {}, {}, {}, {}, {}, {}, {}, {}, {}, keyboardUp = true,
+                )
+            }
+        }
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val note = compose.onNodeWithTag(HomeTags.PROBLEM, useUnmergedTree = true)
+        note.assertIsDisplayed()
+        compose.onNodeWithText(problem.title).assertIsDisplayed()
+        val check = compose.onNodeWithTag(HomeTags.CHECK, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val field = compose.onNodeWithTag(HomeTags.FIELD, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Check is cut off", check.bottom <= screen.bottom)
+        assertTrue("the note sits above the address field", note.getUnclippedBoundsInRoot().top < field.top)
+    }
+
+    /** Pressing Check hands the keyboard back first, so the answer is not left behind it. */
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun checkIsStillCalledOnce() {
+        var checks = 0
+        compose.setContent {
+            SniffTheme(darkTheme = false) {
+                HomeScreen(CheckUiState(input = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"), null, {}, {}, {}, {}, {}, {}, { checks++ }, {}, {})
+            }
+        }
+        compose.onNodeWithTag(HomeTags.CHECK).performClick()
+        assertEquals(1, checks)
+    }
 
     @Test @Config(qualifiers = "w360dp-h800dp-xxhdpi")
     fun fits360Light() = measure(CheckUiState(), dark = false, minMascot = 200)

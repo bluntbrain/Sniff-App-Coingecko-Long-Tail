@@ -214,8 +214,8 @@ object CheckMessages {
     fun bitcoinAddress() = CheckProblem(
         CheckProblemKind.NOT_A_TOKEN,
         "That's a Bitcoin wallet address",
-        "Bitcoin has no token contracts or trading pools in CoinGecko's on-chain data, so there is nothing here for Sniff to check. " +
-            "Paste a token's contract address from Solana, Ethereum or another chain.",
+        "Sniff can't check it. CoinGecko's on-chain data has no Bitcoin network, and Bitcoin has no token contracts or trading pools to read. " +
+            "A Bitcoin-backed token such as WBTC on Ethereum is checked like any other token: paste its contract address.",
     )
 
     fun rateLimited() = CheckProblem(
