@@ -34,7 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -160,16 +163,7 @@ fun ResultScreen(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    text = tokenTitle(facts),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.text,
-                )
-                Text(
-                    text = "${WalletMessages.shortAddress(facts.address, edge = 6)} on ${Networks.name(facts.network)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted,
-                )
+                TokenRow(facts)
                 if (fromPost) {
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -489,15 +483,45 @@ private fun ShareBar(fraction: Float, fill: Color) {
     }
 }
 
-private fun tokenTitle(facts: TokenFacts): String {
+/**
+ * Which token this is: its picture first, then the name with the ticker under it, then the
+ * address. With no picture, or one that does not load, the same circle holds the ticker's
+ * first letters, so the row never shows a broken icon or a gap.
+ */
+@Composable
+fun TokenRow(facts: TokenFacts, modifier: Modifier = Modifier) {
+    val colors = Biscuit.colors
     val name = facts.name
     val symbol = facts.symbol
-    return when {
-        name != null && symbol != null -> "$name ($symbol)"
-        name != null -> name
-        symbol != null -> symbol
-        else -> "Unnamed token"
+    Row(
+        modifier.fillMaxWidth().testTag(ResultTags.TOKEN_ROW).semantics(mergeDescendants = true) { },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TokenImage(facts.imageUrl, symbol ?: name ?: "", Modifier.testTag(ResultTags.TOKEN_IMAGE), size = 52.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = name ?: symbol ?: "Unnamed token",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (name != null && symbol != null) {
+                Text(symbol, style = MaterialTheme.typography.titleSmall, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                text = "${WalletMessages.shortAddress(facts.address, edge = 6)} on ${Networks.name(facts.network)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+            )
+        }
     }
+}
+
+object ResultTags {
+    const val TOKEN_ROW = "result-token-row"
+    const val TOKEN_IMAGE = "result-token-image"
 }
 
 /** How a check's outcome is drawn. Only a clear check is green, and only a waived one is a hollow ring. */

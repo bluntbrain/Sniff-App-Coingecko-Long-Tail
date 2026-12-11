@@ -12,6 +12,8 @@ data class TokenFacts(
     val network: String = Networks.SOLANA,
     val name: String? = null,
     val symbol: String? = null,
+    /** The token's picture on CoinGecko. Only shown, never judged. Null when there is none. */
+    val imageUrl: String? = null,
     /** True or false only when the response said so. */
     val listedOnCoinGecko: Boolean? = null,
     /** US dollars sitting in the token's trading pools. */

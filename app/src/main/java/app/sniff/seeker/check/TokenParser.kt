@@ -16,6 +16,8 @@ object TokenParser {
     data class TokenPart(
         val name: String?,
         val symbol: String?,
+        /** The token's picture, only if CoinGecko sent a plain https link. */
+        val imageUrl: String? = null,
         val listedOnCoinGecko: Boolean?,
         val liquidityUsd: Double?,
         val volume24hUsd: Double?,
@@ -71,6 +73,7 @@ object TokenParser {
         return TokenPart(
             name = text(attrs, "name"),
             symbol = text(attrs, "symbol"),
+            imageUrl = ChainArt.imageUrl(text(attrs, "image_url")),
             listedOnCoinGecko = when {
                 !attrs.has("coingecko_coin_id") -> null
                 else -> text(attrs, "coingecko_coin_id") != null
@@ -372,6 +375,7 @@ object TokenParser {
         address = address,
         name = info?.name ?: token?.name,
         symbol = info?.symbol ?: token?.symbol,
+        imageUrl = info?.imageUrl ?: token?.imageUrl,
         listedOnCoinGecko = info?.listedOnCoinGecko ?: token?.listedOnCoinGecko,
         liquidityUsd = token?.liquidityUsd ?: pools?.liquidityUsd,
         volume24hUsd = token?.volume24hUsd ?: pools?.volume24hUsd,

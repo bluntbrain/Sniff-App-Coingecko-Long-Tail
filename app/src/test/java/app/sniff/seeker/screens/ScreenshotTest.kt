@@ -16,6 +16,7 @@ import app.sniff.seeker.ui.HomeScreen
 import app.sniff.seeker.ui.OnboardingScreen
 import app.sniff.seeker.ui.ResultScreen
 import app.sniff.seeker.ui.theme.SniffTheme
+import coil3.asImage
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
@@ -131,6 +132,54 @@ class ScreenshotTest {
 
     @Test
     fun addressJunkDark() = shot("address-junk-dark", dark = true) { HomeWith(junkState, keyboardUp = false) }
+
+    /**
+     * The result screen's token row. The real picture cannot be fetched here (CoinGecko's
+     * image host is not reachable from this machine), so "with image" hands Coil a stand-in
+     * picture drawn in this test for the token's real link. It shows the layout with a
+     * picture loaded. It is not the token's logo. "Fallback" makes every picture fail to
+     * load, which is what a phone shows when the host cannot be reached.
+     */
+    private fun tokenRowShot(name: String, withImage: Boolean, dark: Boolean) {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val standIn = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+            val canvas = android.graphics.Canvas(bitmap)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            canvas.drawColor(android.graphics.Color.rgb(0x2E, 0x8B, 0x8B))
+            paint.color = android.graphics.Color.rgb(0xFF, 0xD1, 0x66)
+            canvas.drawCircle(48f, 48f, 26f, paint)
+            paint.color = android.graphics.Color.rgb(0x2E, 0x8B, 0x8B)
+            canvas.drawCircle(48f, 48f, 12f, paint)
+        }
+        val engine = coil3.test.FakeImageLoaderEngine.Builder().apply {
+            if (withImage) intercept({ it is String && it.startsWith("https://coin-images.coingecko.com/") }, standIn.asImage())
+        }.build()
+        coil3.SingletonImageLoader.setUnsafe(
+            coil3.ImageLoader.Builder(context).components { add(engine) }.coroutineContext(kotlin.coroutines.EmptyCoroutineContext).build(),
+        )
+        try {
+            // The same full set of saved real answers as the checks renders, so the verdict is the real one.
+            checksShot(name, "solana", "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM", "claudia", "claudia-2", dark)
+        } finally {
+            coil3.SingletonImageLoader.reset()
+        }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERDICT_TOP)
+    fun tokenRowWithImageLight() = tokenRowShot("token-row-image-light", withImage = true, dark = false)
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERDICT_TOP)
+    fun tokenRowWithImageDark() = tokenRowShot("token-row-image-dark", withImage = true, dark = true)
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERDICT_TOP)
+    fun tokenRowFallbackLight() = tokenRowShot("token-row-fallback-light", withImage = false, dark = false)
+
+    @Test
+    @Config(sdk = [35], qualifiers = VERDICT_TOP)
+    fun tokenRowFallbackDark() = tokenRowShot("token-row-fallback-dark", withImage = false, dark = true)
 
     @Test
     fun onboardingLight() = shot("3-onboarding-light", dark = false) { OnboardingScreen(onDone = {}) }
