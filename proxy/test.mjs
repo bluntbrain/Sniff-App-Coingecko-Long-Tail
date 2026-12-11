@@ -983,12 +983,148 @@ test('coin: only a plain coin id is taken, the heavy parts are off, and five fie
   assert.equal(calls[0].url, 'https://pro-api.coingecko.com/api/v3/coins/usd-coin?community_data=false&developer_data=false&localization=false&market_data=false&sparkline=false&tickers=false');
   assert.deepEqual(JSON.parse(r.body), { id: 'usd-coin', symbol: 'usdc', name: 'USDC', market_cap_rank: 7, categories: ['Stablecoins', 'USD Stablecoin'] });
   calls = [];
-  for (const bad of ['/api/coins/USD-Coin', '/api/coins/a.b', '/api/coins/usd-coin/tickers', '/api/coins/markets', '/api/coins/list', '/api/coins/' + 'a'.repeat(101)]) {
+  for (const bad of ['/api/coins/USD-Coin', '/api/coins/a.b', '/api/coins/usd-coin/ohlc', '/api/coins/usd-coin/history', '/api/coins/markets', '/api/coins/categories', '/api/coins/' + 'a'.repeat(101)]) {
     const res = await req(bad);
     assert.ok([400, 404].includes(res.statusCode), bad);
   }
   nextResponse = null;
   assert.equal(calls.length, 0);
+});
+
+const CG = 'https://pro-api.coingecko.com/api/v3';
+const cgCalls = () => calls.filter((c) => c.url.startsWith(CG));
+
+test('market chart: days from a short list, dollars and daily points fixed, volumes dropped, kept an hour', async () => {
+  _reset();
+  calls = [];
+  nextResponse = new Response(
+    JSON.stringify({ prices: [[1, 2.5], [2, 2.6], ['x', 1], [3]], market_caps: [[1, 100], [2, 110]], total_volumes: [[1, 9]] }),
+    { status: 200 },
+  );
+  const r = await req('/api/coins/usd-coin/market_chart', { query: { days: '30', vs_currency: 'eur', interval: 'hourly' } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls[0].url, `${CG}/coins/usd-coin/market_chart?days=30&interval=daily&vs_currency=usd`);
+  assert.deepEqual(JSON.parse(r.body), { prices: [[1, 2.5], [2, 2.6]], market_caps: [[1, 100], [2, 110]] });
+  assert.equal(r.headers['Cache-Control'], 'public, max-age=3600, s-maxage=3600');
+
+  // The same question again is answered from memory.
+  const again = await req('/api/coins/usd-coin/market_chart', { query: { days: '30' } });
+  assert.equal(again.headers['x-sniff-cache'], 'hit');
+  assert.equal(cgCalls().length, 1);
+
+  // days must be given and must be on the list. A bad coin id never leaves.
+  for (const query of [{}, { days: '365' }, { days: 'max' }, { days: '30&x=1' }]) {
+    assert.equal((await req('/api/coins/usd-coin/market_chart', { query })).statusCode, 400);
+  }
+  assert.equal((await req('/api/coins/USD.Coin/market_chart', { query: { days: '30' } })).statusCode, 400);
+  assert.equal(cgCalls().length, 1);
+  nextResponse = null;
+});
+
+test('tickers: only order and the logo switch are forwarded, each ticker is cut down, kept 10 minutes', async () => {
+  _reset();
+  calls = [];
+  const ticker = (over) => ({
+    base: 'USDC', target: 'USDT', market: { name: 'Binance', identifier: 'binance', has_trading_incentive: false, logo: 'https://x/y.png' },
+    last: 1.0, volume: 5, converted_last: { usd: 1 }, converted_volume: { btc: 1, eth: 2, usd: 12345.6 },
+    trust_score: null, bid_ask_spread_percentage: 0.01, timestamp: 't', last_traded_at: '2026-12-11T04:00:00+00:00',
+    last_fetch_at: 't', is_anomaly: false, is_stale: false, trade_url: 'https://evil.example/', token_info_url: null, coin_id: 'usd-coin',
+    ...over,
+  });
+  nextResponse = new Response(JSON.stringify({ name: 'USDC', tickers: [ticker({}), ticker({ is_stale: 'yes', converted_volume: { usd: 'lots' }, market: null })] }), { status: 200 });
+  const r = await req('/api/coins/usd-coin/tickers', { query: { order: 'volume_desc', include_exchange_logo: 'false', page: '7', exchange_ids: 'binance' } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls[0].url, `${CG}/coins/usd-coin/tickers?include_exchange_logo=false&order=volume_desc`);
+  assert.deepEqual(JSON.parse(r.body), {
+    tickers: [
+      { base: 'USDC', target: 'USDT', market: { identifier: 'binance', name: 'Binance' }, converted_volume: { usd: 12345.6 }, trust_score: null, is_stale: false, is_anomaly: false, last_traded_at: '2026-12-11T04:00:00+00:00' },
+      { base: 'USDC', target: 'USDT', market: { identifier: null, name: null }, converted_volume: { usd: null }, trust_score: null, is_stale: null, is_anomaly: false, last_traded_at: '2026-12-11T04:00:00+00:00' },
+    ],
+  });
+  assert.ok(!r.body.includes('evil.example'));
+  assert.equal(r.headers['Cache-Control'], 'public, max-age=600, s-maxage=600');
+  assert.equal((await req('/api/coins/usd-coin/tickers', { query: { order: 'volume_desc', include_exchange_logo: 'false' } })).headers['x-sniff-cache'], 'hit');
+  for (const query of [{ order: 'anything' }, { include_exchange_logo: 'true' }]) {
+    assert.equal((await req('/api/coins/usd-coin/tickers', { query })).statusCode, 400);
+  }
+  assert.equal(cgCalls().length, 1);
+
+  // No more than 100 tickers are passed on.
+  _reset();
+  nextResponse = new Response(JSON.stringify({ tickers: Array.from({ length: 130 }, () => ticker({})) }), { status: 200 });
+  assert.equal(JSON.parse((await req('/api/coins/bonk/tickers')).body).tickers.length, 100);
+  nextResponse = null;
+});
+
+test('coin list: status and include_platform only, ids only, kept a day and asked upstream once', async () => {
+  _reset();
+  calls = [];
+  nextResponse = new Response(
+    JSON.stringify([{ id: 'dead-coin', symbol: 'dead', name: 'Dead Coin', platforms: { ethereum: '0xabc' } }, { id: 'gone-2', symbol: 'g', name: 'G' }, { id: 'Bad Id' }, { symbol: 'x' }, null]),
+    { status: 200 },
+  );
+  const r = await req('/api/coins/list', { query: { status: 'inactive', include_platform: 'false', page: '2' } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls[0].url, `${CG}/coins/list?include_platform=false&status=inactive`);
+  assert.deepEqual(JSON.parse(r.body), { ids: ['dead-coin', 'gone-2'] });
+  assert.equal(r.headers['Cache-Control'], 'public, max-age=86400, s-maxage=86400');
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await req('/api/coins/list', { query: { status: 'inactive', include_platform: 'false' } })).headers['x-sniff-cache'], 'hit');
+  }
+  assert.equal(cgCalls().length, 1);
+  for (const query of [{ status: 'deleted' }, { include_platform: 'yes' }]) {
+    assert.equal((await req('/api/coins/list', { query })).statusCode, 400);
+  }
+  assert.equal(cgCalls().length, 1);
+  nextResponse = null;
+});
+
+test('exchanges: 250 a page, a page number from 1 to 8, four fields each, kept a day and asked upstream once', async () => {
+  _reset();
+  calls = [];
+  nextResponse = new Response(
+    JSON.stringify([
+      { id: 'binance', name: 'Binance', year_established: 2017, url: 'https://evil.example/', image: 'i', trust_score: 10, trust_score_rank: 1, trade_volume_24h_btc: 5 },
+      { id: 'tiny-ex', name: 'Tiny', trust_score: null, trust_score_rank: null },
+      { name: 'no id' },
+    ]),
+    { status: 200 },
+  );
+  const r = await req('/api/exchanges', { query: { per_page: '10' } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls[0].url, `${CG}/exchanges?per_page=250`);
+  assert.deepEqual(JSON.parse(r.body), {
+    exchanges: [
+      { id: 'binance', name: 'Binance', trust_score: 10, trust_score_rank: 1 },
+      { id: 'tiny-ex', name: 'Tiny', trust_score: null, trust_score_rank: null },
+    ],
+  });
+  assert.ok(!r.body.includes('evil.example'));
+  assert.equal(r.headers['Cache-Control'], 'public, max-age=86400, s-maxage=86400');
+  assert.equal((await req('/api/exchanges')).headers['x-sniff-cache'], 'hit');
+  nextResponse = new Response('[]', { status: 200 });
+  await req('/api/exchanges', { query: { page: '2' } });
+  assert.equal(calls.at(-1).url, `${CG}/exchanges?page=2&per_page=250`);
+  assert.equal((await req('/api/exchanges', { query: { page: '2' } })).headers['x-sniff-cache'], 'hit');
+  assert.equal(cgCalls().length, 2);
+  for (const page of ['0', '9', '-1', 'x']) assert.equal((await req('/api/exchanges', { query: { page } })).statusCode, 400);
+  for (const closed of ['/api/exchanges/binance', '/api/exchanges/list', '/api/exchanges/binance/tickers']) assert.equal((await req(closed)).statusCode, 404);
+  assert.equal(cgCalls().length, 2);
+  nextResponse = null;
+});
+
+test('the new routes pass on an upstream error as a status only, and cache nothing from it', async () => {
+  _reset();
+  calls = [];
+  for (const path of ['/api/coins/list', '/api/exchanges', '/api/coins/bonk/tickers']) {
+    nextResponse = new Response('{"error":"secret upstream detail"}', { status: 429 });
+    const r = await req(path);
+    assert.equal(r.statusCode, 429);
+    assert.ok(!r.body.includes('secret'));
+    nextResponse = new Response('[]', { status: 200 });
+    assert.equal((await req(path)).headers['x-sniff-cache'], 'miss');
+  }
+  nextResponse = null;
 });
 
 test('explain accepts the new verdict words and still takes the old ones', async () => {

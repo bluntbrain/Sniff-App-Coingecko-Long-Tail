@@ -49,8 +49,17 @@ All are `GET` and forward to `https://pro-api.coingecko.com/api/v3`. Anything el
 | `/api/onchain/pools/megafilter` (`networks=` ids with commas, default `solana`) | 60s |
 | `/api/search` (`query=` a ticker, up to 128 characters) | 10 min |
 | `/api/coins/{id}` (`id` is CoinGecko's coin id, such as `usd-coin`) | 1 hour |
+| `/api/coins/{id}/market_chart` (`days=` 7, 30 or 90, required) | 1 hour |
+| `/api/coins/{id}/tickers` (`order=`, `include_exchange_logo=false`) | 10 min |
+| `/api/coins/list` (`status=` active or inactive, `include_platform=`) | 24 hours |
+| `/api/exchanges` (`page=` 1 to 8) | 24 hours |
 
 - `/api/coins/{id}` is CoinGecko's coin page with the heavy parts switched off. No query is forwarded, and the answer is cut down to `{ "id", "symbol", "name", "market_cap_rank", "categories" }`. `categories` is CoinGecko's own list of category names; the app reads it to see whether CoinGecko classes a coin as a stablecoin. `/api/coins/markets`, `/api/coins/list` and the other endpoints under `/coins` stay closed.
+- `/api/coins/{id}/market_chart` is a coin's history in US dollars, one point a day (`vs_currency=usd` and `interval=daily` are fixed). The answer is `{ "prices": [[time, value]], "market_caps": [[time, value]] }`. The app divides market cap by price to get the supply at the start and end of 30 days.
+- `/api/coins/{id}/tickers` is where a coin trades. At most 100 tickers, each cut down to `base`, `target`, `market.identifier`, `market.name`, `converted_volume.usd`, `trust_score`, `is_stale`, `is_anomaly` and `last_traded_at`. Trade links are dropped.
+- `/api/coins/list` is CoinGecko's list of coin ids, cut down to `{ "ids": [...] }`. With `status=inactive` these are the coins CoinGecko no longer lists.
+- `/api/exchanges` is CoinGecko's exchange list, 250 a page, cut down to `{ "exchanges": [{ "id", "name", "trust_score", "trust_score_rank" }] }`.
+- The last two are big and change slowly. The proxy keeps them 24 hours and the app keeps its own copy for 24 hours, so neither is asked for per check.
 - `/api/search` is CoinGecko's coin search. Only `query` is forwarded, and the answer is cut down to `{ "coins": [{ "id", "name", "symbol", "market_cap_rank" }] }`, at most 25 coins. The app uses it to see whether a listed coin already uses a token's ticker.
 
 - `{network}` must be on CoinGecko's own list (`/onchain/networks`), which the function fetches and keeps for an hour. An unknown network is a 400 and is never sent upstream. `solana` is always allowed and never needs the list, so the Solana routes work exactly as before.

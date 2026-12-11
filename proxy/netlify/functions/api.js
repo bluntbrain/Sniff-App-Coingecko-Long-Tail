@@ -56,6 +56,13 @@ const TTL_SEARCH = 600; // coin search by ticker changes slowly
 const MAX_SEARCH_COINS = 25;
 const TTL_COIN = 3600; // a coin's rank and categories change slowly
 const MAX_COIN_CATEGORIES = 60;
+const TTL_CHART = 3600; // a coin's 30 day history
+const TTL_TICKERS = 600; // where a coin trades
+const TTL_REFERENCE = 86400; // the delisted coin list and the exchange list: big, slow to change, never asked for per check
+const MAX_CHART_POINTS = 400;
+const MAX_TICKERS = 100;
+const MAX_LISTED_IDS = 60000;
+const MAX_EXCHANGES = 250;
 const TTL_NETWORKS = 3600; // how long CoinGecko's list of networks is kept
 const NETWORK_PAGES_MAX = 6; // the list is paged, 100 a page
 const NETWORK_RETRY_MS = 60 * 1000; // after a failed fetch, wait before asking again
@@ -110,6 +117,29 @@ const ROUTES = [
   // CoinGecko's coin search, used to see whether a listed coin already uses a ticker.
   // Only the coin list is passed on, and only four fields of each coin.
   { path: '/search', ttl: TTL_SEARCH, query: ['query'], coinsOnly: true },
+  // CoinGecko's list of coin ids. With status=inactive these are the coins it no longer lists.
+  // Only the ids are passed on. Kept a day: the app keeps its own copy too and never asks per check.
+  { path: '/coins/list', ttl: TTL_REFERENCE, query: ['status', 'include_platform'], allowed: { status: ['active', 'inactive'], include_platform: ['true', 'false'] }, slimWith: 'coinList' },
+  // CoinGecko's exchanges with their trust rank, 250 a page. Kept a day, like the list above.
+  { path: '/exchanges', ttl: TTL_REFERENCE, query: ['page'], allowed: { page: ['1', '2', '3', '4', '5', '6', '7', '8'] }, fixed: [['per_page', '250']], slimWith: 'exchanges' },
+  // A coin's price and market cap history in US dollars, one point a day. Supply at a point is market cap / price.
+  {
+    path: '/coins/:coin/market_chart',
+    ttl: TTL_CHART,
+    query: ['days'],
+    allowed: { days: ['7', '30', '90'] },
+    required: ['days'],
+    fixed: [['interval', 'daily'], ['vs_currency', 'usd']],
+    slimWith: 'chart',
+  },
+  // Where a coin trades: up to 100 tickers, biggest volume first when asked that way.
+  {
+    path: '/coins/:coin/tickers',
+    ttl: TTL_TICKERS,
+    query: ['order', 'include_exchange_logo'],
+    allowed: { order: ['volume_desc', 'volume_asc', 'trust_score_desc', 'trust_score_asc'], include_exchange_logo: ['false'] },
+    slimWith: 'tickers',
+  },
   // One listed coin, by CoinGecko's own id. Used for its market cap rank and CoinGecko's categories
   // (which is where "Stablecoins" comes from). The heavy parts are switched off upstream and only five fields are passed on.
   {
@@ -276,6 +306,68 @@ function slimCoin(parsed) {
   };
 }
 
+const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+// [[time, value], ...] with anything that is not two numbers dropped.
+function chartSeries(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((p) => Array.isArray(p) && p.length >= 2 && finite(p[0]) !== null && finite(p[1]) !== null)
+    .slice(-MAX_CHART_POINTS)
+    .map((p) => [p[0], p[1]]);
+}
+
+const SLIMMERS = {
+  // Only the ids. Names, symbols and platforms are dropped.
+  coinList(parsed) {
+    const list = Array.isArray(parsed) ? parsed : [];
+    const ids = [];
+    for (const c of list) {
+      if (c && typeof c.id === 'string' && COIN_ID.test(c.id)) ids.push(c.id);
+      if (ids.length >= MAX_LISTED_IDS) break;
+    }
+    return { ids };
+  },
+  exchanges(parsed) {
+    const list = Array.isArray(parsed) ? parsed : [];
+    return {
+      exchanges: list
+        .slice(0, MAX_EXCHANGES)
+        .map((e) => ({
+          id: shortText(e && e.id, 100),
+          name: shortText(e && e.name, 100),
+          trust_score: e && Number.isInteger(e.trust_score) ? e.trust_score : null,
+          trust_score_rank: e && Number.isInteger(e.trust_score_rank) ? e.trust_score_rank : null,
+        }))
+        .filter((e) => e.id),
+    };
+  },
+  // Volumes are dropped: the app only divides market cap by price.
+  chart(parsed) {
+    const c = parsed && typeof parsed === 'object' ? parsed : {};
+    return { prices: chartSeries(c.prices), market_caps: chartSeries(c.market_caps) };
+  },
+  tickers(parsed) {
+    const list = parsed && Array.isArray(parsed.tickers) ? parsed.tickers : [];
+    return {
+      tickers: list.slice(0, MAX_TICKERS).map((t) => {
+        const m = (t && t.market) || {};
+        const v = (t && t.converted_volume) || {};
+        return {
+          base: shortText(t && t.base, 80),
+          target: shortText(t && t.target, 80),
+          market: { identifier: shortText(m.identifier, 100), name: shortText(m.name, 100) },
+          converted_volume: { usd: finite(v.usd) },
+          trust_score: shortText(t && t.trust_score, 20),
+          is_stale: t && typeof t.is_stale === 'boolean' ? t.is_stale : null,
+          is_anomaly: t && typeof t.is_anomaly === 'boolean' ? t.is_anomaly : null,
+          last_traded_at: shortText(t && t.last_traded_at, 40),
+        };
+      }),
+    };
+  },
+};
+
 function shortText(value, max) {
   if (typeof value !== 'string') return null;
   const s = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -380,13 +472,16 @@ function buildQuery(route, params, networkValue) {
     const v = params && params[name];
     if (v === undefined || v === null || v === '') continue;
     const s = String(v);
-    if (name === 'query') {
+    if (route.allowed && route.allowed[name]) {
+      if (!route.allowed[name].includes(s)) return null;
+    } else if (name === 'query') {
       if (s.length > MAX_SEARCH_CHARS) return null;
     } else if (!SAFE_VALUE.test(s)) {
       return null;
     }
     out.push([name, s]);
   }
+  if (route.required && route.required.some((name) => !out.some((pair) => pair[0] === name))) return null;
   if (route.network && networkValue) out.push([route.network, networkValue]);
   if (route.fixed) out.push(...route.fixed);
   out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
@@ -474,6 +569,7 @@ async function handleCoinGecko(event, match) {
   }
   if (match.route.coinsOnly) text = JSON.stringify(slimCoinSearch(parsed));
   if (match.route.coinOnly) text = JSON.stringify(slimCoin(parsed));
+  if (match.route.slimWith) text = JSON.stringify(SLIMMERS[match.route.slimWith](parsed));
 
   if (cache.size >= MAX_CACHE_ENTRIES) {
     for (const [k, v] of cache) if (v.expires <= now) cache.delete(k);
