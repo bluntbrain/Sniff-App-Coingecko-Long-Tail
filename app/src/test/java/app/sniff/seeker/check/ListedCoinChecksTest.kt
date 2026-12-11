@@ -182,7 +182,7 @@ class ListedCoinChecksTest {
         assertEquals(ReasonTone.WARN, report.of(Check.VENUES).tone)
         assertEquals(
             "60% of its exchange volume is on venues outside CoinGecko's top 50 by trust rank. " +
-                "Its biggest ticker by volume, on Binance, isn't marked stale or anomalous.",
+                "Its biggest exchange ticker by volume, on Binance, isn't marked stale or anomalous.",
             report.of(Check.VENUES).text,
         )
         assertEquals(Verdict.CAUTION, report.verdict)
@@ -193,7 +193,7 @@ class ListedCoinChecksTest {
         fun row(stale: Boolean, anomaly: Boolean) = judge(listed().copy(markets = markets(top = TopTicker("Shady DEX", stale, anomaly)))).of(Check.VENUES)
         assertEquals(ReasonTone.WARN, row(true, false).tone)
         assertEquals(
-            "CoinGecko marks its biggest ticker by volume, on Shady DEX, as stale, so that volume may not be real. " +
+            "CoinGecko marks its biggest exchange ticker by volume, on Shady DEX, as stale, so that volume may not be real. " +
                 "90% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
             row(true, false).text,
         )
@@ -211,7 +211,7 @@ class ListedCoinChecksTest {
         val row = judge(listed()).of(Check.VENUES)
         assertEquals(ReasonTone.GOOD, row.tone)
         assertEquals(
-            "Its biggest ticker by volume, on Binance, isn't marked stale or anomalous. 90% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
+            "Its biggest exchange ticker by volume, on Binance, isn't marked stale or anomalous. 90% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
             row.text,
         )
         // Exactly half is not "more than half".
@@ -223,19 +223,19 @@ class ListedCoinChecksTest {
     fun `with no exchange volume the venue half is not run and the row says only the ticker half ran`() {
         val dexOnly = judge(listed().copy(markets = markets(exchange = 0.0, low = 0.0))).of(Check.VENUES)
         assertEquals(
-            "Its biggest ticker by volume, on Binance, isn't marked stale or anomalous. " +
+            "Its biggest exchange ticker by volume, on Binance, isn't marked stale or anomalous. " +
                 "Only the ticker half of this check ran: CoinGecko shows no volume for it on an exchange it ranks, only DEX pools or unlisted venues.",
             dexOnly.text,
         )
         // The exchange list could not be read: same thing, with that reason.
         val noList = judge(listed().copy(markets = markets(exchange = null, low = null))).of(Check.VENUES)
         assertEquals(
-            "Its biggest ticker by volume, on Binance, isn't marked stale or anomalous. " +
+            "Its biggest exchange ticker by volume, on Binance, isn't marked stale or anomalous. " +
                 "Only the ticker half of this check ran: Sniff couldn't read CoinGecko's exchange list.",
             noList.text,
         )
         // The ticker half still fires when the venue half could not run.
-        val stale = judge(listed().copy(markets = markets(exchange = 0.0, low = 0.0, top = TopTicker("PumpSwap", true, false)))).of(Check.VENUES)
+        val stale = judge(listed().copy(markets = markets(exchange = 0.0, low = 0.0, top = TopTicker("Small Exchange", true, false)))).of(Check.VENUES)
         assertEquals(ReasonTone.WARN, stale.tone)
         assertTrue(stale.text.endsWith("only DEX pools or unlisted venues."))
     }
@@ -251,6 +251,13 @@ class ListedCoinChecksTest {
         val empty = judge(listed().copy(markets = TickerMarkets(0, null, 0.0, 0.0))).of(Check.VENUES)
         assertEquals(ReasonTone.UNKNOWN, empty.tone)
         assertEquals("CoinGecko shows no ticker with any volume for this coin, so there was nothing to check.", empty.text)
+        // Every ticker is a DEX pool: there is no exchange ticker to look at, so the row is not run, never clear.
+        val dexOnly = judge(listed().copy(markets = TickerMarkets(7, null, 0.0, 0.0))).of(Check.VENUES)
+        assertEquals(ReasonTone.UNKNOWN, dexOnly.tone)
+        assertEquals(
+            "CoinGecko shows no exchange ticker with any volume for this coin, only DEX pools, so there was nothing to check here. The pool checks cover those.",
+            dexOnly.text,
+        )
     }
 
     private fun ticker(
@@ -283,10 +290,49 @@ class ListedCoinChecksTest {
         assertEquals(8, read.tickerCount)
         assertEquals(200.0, read.exchangeVolumeUsd!!, 0.0)
         assertEquals(50.0, read.lowRankVolumeUsd!!, 0.0)
-        // The top ticker is the biggest of all of them, DEX or not.
-        assertEquals(TopTicker("DEX", stale = false, anomaly = false), read.top)
+        // The top ticker is the biggest exchange pair. The DEX pools are far bigger and are not it.
+        assertEquals(TopTicker("NOWHERE", stale = false, anomaly = false), read.top)
         assertTrue(TokenParser.isContractAddress(solana) && TokenParser.isContractAddress(evm))
         assertFalse(TokenParser.isContractAddress("1000000MOGCOIN") || TokenParser.isContractAddress(null))
+    }
+
+    private val pool = "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump"
+
+    @Test
+    fun `an exchange ticker that is stale or anomalous still fires the caution`() {
+        for ((stale, anomaly) in listOf(true to false, false to true, true to true)) {
+            val read = parse(ticker("big", 900, stale = stale, anomaly = anomaly), ticker("edge", 100), ticker("dex", 50, base = pool))
+            assertEquals(TopTicker("BIG", stale, anomaly), read.top)
+            val row = judge(listed().copy(markets = read)).of(Check.VENUES)
+            assertEquals(ReasonTone.WARN, row.tone)
+            assertTrue(row.text, row.text.startsWith("CoinGecko marks its biggest exchange ticker by volume, on BIG, as "))
+        }
+    }
+
+    @Test
+    fun `the same token reads clear when its only stale or anomalous ticker is a DEX pool`() {
+        // The broken pool reports far more volume than every exchange put together, as USDC's did.
+        val read = parse(
+            ticker("dex", 409_848_839_778_353L, base = pool, target = "0XB97EF9EF8734C71904D8002F8B6BC66DD9C48A6E", stale = true, anomaly = true),
+            ticker("big", 900),
+            ticker("edge", 100),
+        )
+        assertEquals(TopTicker("BIG", stale = false, anomaly = false), read.top)
+        assertEquals(1_000.0, read.exchangeVolumeUsd!!, 0.0)
+        val report = judge(listed().copy(markets = read))
+        assertEquals(ReasonTone.GOOD, report.of(Check.VENUES).tone)
+        assertEquals(
+            "Its biggest exchange ticker by volume, on BIG, isn't marked stale or anomalous. 100% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
+            report.of(Check.VENUES).text,
+        )
+        assertEquals(Verdict.PASS, report.verdict)
+        // A contract address on either side of the pair is enough to make it a pool.
+        assertEquals("BIG", parse(ticker("dex", 5_000, target = pool, stale = true), ticker("big", 900)).top!!.market)
+        // With nothing but pools there is no exchange ticker at all, and the row is not run.
+        val onlyPools = parse(ticker("dex", 5_000, base = pool, stale = true))
+        assertNull(onlyPools.top)
+        assertEquals(1, onlyPools.tickerCount)
+        assertEquals(ReasonTone.UNKNOWN, judge(listed().copy(markets = onlyPools)).of(Check.VENUES).tone)
     }
 
     @Test

@@ -112,16 +112,17 @@ data class SupplyTrend(val firstSupply: Double, val lastSupply: Double, val days
     val changePct: Double get() = (lastSupply - firstSupply) / firstSupply * 100
 }
 
-/** The ticker with the most volume, and how CoinGecko marks it. */
+/** The exchange ticker with the most volume, and how CoinGecko marks it. DEX pools are never it. */
 data class TopTicker(val market: String, val stale: Boolean, val anomaly: Boolean)
 
 /**
- * What the coin's tickers say. Exchange volume counts only tickers on a venue in CoinGecko's exchange
- * list whose pair is named by symbol. A pair named by contract address is a DEX pool and is left out.
+ * What the coin's tickers say. A pair named by contract address is a DEX pool and is left out of
+ * everything here but [tickerCount]. Exchange volume counts only the tickers that remain and are on a
+ * venue in CoinGecko's exchange list.
  */
 data class TickerMarkets(
     val tickerCount: Int,
-    /** Null when no ticker has a volume above zero. */
+    /** Null when no exchange ticker has a volume above zero, for example when every ticker is a DEX pool. */
     val top: TopTicker?,
     /** Null when the exchange list could not be read, so no venue could be ranked. */
     val exchangeVolumeUsd: Double? = null,

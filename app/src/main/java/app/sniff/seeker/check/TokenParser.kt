@@ -231,6 +231,9 @@ object TokenParser {
             count++
             val market = ticker.optJSONObject("market")
             val volume = ticker.optJSONObject("converted_volume")?.let { money(it, "usd") } ?: continue
+            // A pair written as contract addresses is a DEX pool. It is skipped for both halves:
+            // the pool checks already cover it, and CoinGecko's volume for a broken pool can dwarf everything else.
+            if (isContractAddress(text(ticker, "base")) || isContractAddress(text(ticker, "target"))) continue
             if (volume > topVolume) {
                 topVolume = volume
                 top = TopTicker(
@@ -242,7 +245,6 @@ object TokenParser {
             }
             val venue = market?.let { text(it, "identifier") } ?: continue
             if (exchangeRanks == null || !exchangeRanks.containsKey(venue)) continue
-            if (isContractAddress(text(ticker, "base")) || isContractAddress(text(ticker, "target"))) continue
             exchangeVolume += volume
             val rank = exchangeRanks[venue]
             if (rank == null || rank > lowRankAbove) lowRankVolume += volume

@@ -396,8 +396,8 @@ object VerdictRules {
     }
 
     /**
-     * Two halves in one row. The ticker half: is the ticker with the most volume marked stale or
-     * anomalous. The venue half: is most of the exchange volume on venues outside CoinGecko's top
+     * Two halves in one row. The ticker half: is the exchange ticker with the most volume marked stale or
+     * anomalous. A DEX pool is never that ticker: its health is the pool checks' job. The venue half: is most of the exchange volume on venues outside CoinGecko's top
      * [LOW_RANK_ABOVE] by trust score rank. DEX tickers are not part of the venue half.
      */
     private fun venuesReason(facts: TokenFacts): Reason {
@@ -407,7 +407,11 @@ object VerdictRules {
         val markets = facts.markets
             ?: return unknown(Check.VENUES, "Sniff couldn't read CoinGecko's tickers for this coin, so this check did not run.")
         val top = markets.top
-            ?: return unknown(Check.VENUES, "CoinGecko shows no ticker with any volume for this coin, so there was nothing to check.")
+            ?: return unknown(
+                Check.VENUES,
+                if (markets.tickerCount == 0) "CoinGecko shows no ticker with any volume for this coin, so there was nothing to check."
+                else "CoinGecko shows no exchange ticker with any volume for this coin, only DEX pools, so there was nothing to check here. The pool checks cover those.",
+            )
 
         val marked = when {
             top.stale && top.anomaly -> "stale and anomalous"
@@ -416,8 +420,8 @@ object VerdictRules {
             else -> null
         }
         val tickerHalf =
-            if (marked != null) "CoinGecko marks its biggest ticker by volume, on ${top.market}, as $marked, so that volume may not be real."
-            else "Its biggest ticker by volume, on ${top.market}, isn't marked stale or anomalous."
+            if (marked != null) "CoinGecko marks its biggest exchange ticker by volume, on ${top.market}, as $marked, so that volume may not be real."
+            else "Its biggest exchange ticker by volume, on ${top.market}, isn't marked stale or anomalous."
 
         val exchangeVolume = markets.exchangeVolumeUsd
         val lowVolume = markets.lowRankVolumeUsd

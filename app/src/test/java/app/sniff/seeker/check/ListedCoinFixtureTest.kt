@@ -66,21 +66,25 @@ class ListedCoinFixtureTest {
     private val implied = "That's implied from CoinGecko's market cap and price, not its official circulating supply."
 
     @Test
-    fun `USDC on Ethereum runs 13 of 15 checks, and its top ticker is a stale and anomalous one`() {
+    fun `USDC on Ethereum runs 13 of 15 checks, and a broken DEX pool does not give it a venue caution`() {
         val report = check(TokenChecker(Saved(usdcEth), now = { now }), usdcEth)
         assertEquals("GOOD: CoinGecko still lists this coin. It isn't on its list of delisted coins.", report.row(Check.DELISTED))
         // 69.657B tokens at the first point, 69.650B at the last: down 0.01%.
         assertEquals(-0.011, report.facts.supplyTrend!!.changePct, 0.001)
         assertEquals(29, report.facts.supplyTrend!!.days)
         assertEquals("GOOD: Its supply is about the same as it was at the start of the last 29 days. $implied", report.row(Check.SUPPLY_GROWTH))
-        // The ticker CoinGecko reports the most volume for is a DEX pool it marks both stale and anomalous.
-        // The venue half ran on exchange pairs only and is fine on its own: 66.5% on top 50 venues.
+        // The ticker CoinGecko reports the most volume for is a DEX pool on AllBlue V3 that it marks both stale
+        // and anomalous. This check used to take that as the top ticker and gave USDC a caution for it.
+        // It is a pool, so it is skipped: the top exchange ticker is USDC/USDT on Binance, which is not marked.
+        val first = org.json.JSONObject(live("usdc-eth-tickers.json")).getJSONArray("tickers").getJSONObject(0)
+        assertEquals("AllBlue V3", first.getJSONObject("market").getString("name"))
+        assertTrue(first.getBoolean("is_stale") && first.getBoolean("is_anomaly") && TokenParser.isContractAddress(first.getString("base")))
         val markets = report.facts.markets!!
         assertEquals(100, markets.tickerCount)
-        assertEquals(TopTicker("AllBlue V3", stale = true, anomaly = true), markets.top)
+        assertEquals(TopTicker("Binance", stale = false, anomaly = false), markets.top)
         assertEquals(33.5, markets.lowRankVolumeUsd!! / markets.exchangeVolumeUsd!! * 100, 0.05)
         assertEquals(
-            "WARN: CoinGecko marks its biggest ticker by volume, on AllBlue V3, as stale and anomalous, so that volume may not be real. " +
+            "GOOD: Its biggest exchange ticker by volume, on Binance, isn't marked stale or anomalous. " +
                 "66.5% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
             report.row(Check.VENUES),
         )
@@ -90,7 +94,7 @@ class ListedCoinFixtureTest {
         )
         assertEquals(Verdict.CAUTION, report.verdict)
         assertEquals(
-            "2 cautions and no red flags in 13 of 15 checks. Waived: pool money against market cap. " +
+            "1 caution and no red flags in 13 of 15 checks. Waived: pool money against market cap. " +
                 "Not run: mint and freeze control and developer wallet. No source: community reports.",
             report.headline,
         )
@@ -100,14 +104,20 @@ class ListedCoinFixtureTest {
     fun `USDC on Solana moves from 9 of 12 checks to 12 of 15, with what did not run still named`() {
         val report = check(TokenChecker(Saved(usdcSolana), now = { now }), usdcSolana)
         assertEquals(
-            "3 cautions and no red flags in 12 of 15 checks. Waived: mint and freeze control, pool money against market cap and locked liquidity. " +
+            "2 cautions and no red flags in 12 of 15 checks. Waived: mint and freeze control, pool money against market cap and locked liquidity. " +
                 "Not run: honeypot, price crash and developer wallet. No source: community reports.",
             report.headline,
         )
         assertEquals(Verdict.CAUTION, report.verdict)
         assertEquals("GOOD: CoinGecko still lists this coin. It isn't on its list of delisted coins.", report.row(Check.DELISTED))
         assertEquals("GOOD: Its supply is about the same as it was at the start of the last 29 days. $implied", report.row(Check.SUPPLY_GROWTH))
-        assertTrue(report.row(Check.VENUES).startsWith("WARN: CoinGecko marks its biggest ticker by volume, on AllBlue V3, as stale and anomalous"))
+        // No venue caution here either: the two cautions left are about who holds it.
+        assertEquals(
+            "GOOD: Its biggest exchange ticker by volume, on Binance, isn't marked stale or anomalous. " +
+                "66.5% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
+            report.row(Check.VENUES),
+        )
+        assertEquals(listOf(Check.TOP10, Check.BIGGEST_WALLET), report.reasons.filter { it.tone == ReasonTone.WARN }.map { it.check })
         // 15 checks and the one row that is not a check.
         assertEquals(16, report.reasons.size)
         assertEquals(1, report.reasons.count { it.tone == ReasonTone.NO_SOURCE })
@@ -120,7 +130,7 @@ class ListedCoinFixtureTest {
         assertEquals("GOOD: CoinGecko still lists this coin. It isn't on its list of delisted coins.", report.row(Check.DELISTED))
         assertEquals("GOOD: Its supply is about the same as it was at the start of the last 29 days. $implied", report.row(Check.SUPPLY_GROWTH))
         assertEquals(
-            "GOOD: Its biggest ticker by volume, on BloFin, isn't marked stale or anomalous. 63% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
+            "GOOD: Its biggest exchange ticker by volume, on BloFin, isn't marked stale or anomalous. 63% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
             report.row(Check.VENUES),
         )
         // $14.5M on ranked exchanges, $5.4M of it outside the top 50. Bonk's own DEX pools are not in either number.
@@ -139,7 +149,7 @@ class ListedCoinFixtureTest {
         // 21 tickers. The pump and Meteora pools are DEX tickers and stay out of the venue ratio.
         assertEquals(21, report.facts.markets!!.tickerCount)
         assertEquals(
-            "GOOD: Its biggest ticker by volume, on LBank, isn't marked stale or anomalous. 72% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
+            "GOOD: Its biggest exchange ticker by volume, on LBank, isn't marked stale or anomalous. 72% of its exchange volume is on venues in CoinGecko's top 50 by trust rank.",
             report.row(Check.VENUES),
         )
         assertEquals(Verdict.PASS, report.verdict)
