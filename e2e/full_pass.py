@@ -28,10 +28,11 @@ from PIL import Image
 import drive
 from drive import OUT, SNIFF, WALLET, adb, dump, enter_pin_if_asked, find, log, shell, tap, tap_bounds, texts, wait_for, wait_scroll_for
 
-BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+# The app's example token (Example.ADDRESS in the app). Claudia on Solana. An example, not a recommendation.
+EXAMPLE = "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM"
+EXAMPLE_NAME = "CLAUDIA"
 # Tokens that passed on 10 December 2026. Live data moves, so each is only a candidate.
 PASS_CANDIDATES = [
-    ("CLAUDIA", "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM"),
     ("TripleT", "J8PSdNP3QewKq2Z1JJJFDMaqF7KcaiJhR7gbr5KZpump"),
     ("TWO", "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump"),
 ]
@@ -213,7 +214,7 @@ def happy_check():
     # Slow the emulator's network a little so the loading state stays up long enough to see.
     adb("emu", "network", "delay", "800")
     try:
-        check_address(BONK)
+        check_address(EXAMPLE)
         time.sleep(0.3)
         file = capture("loading")
         seen = " ".join(texts())
@@ -222,16 +223,16 @@ def happy_check():
         adb("emu", "network", "delay", "none")
     need("verdict card shows for the example token", wait_for(90, text="SNIFF VERDICT") is not None)
     verdict = verdict_on_screen()
-    file = capture("verdict-example-bonk")
-    record("verdict for BONK from live data", verdict is not None, verdict or "no verdict text", file)
-    attribution_here("verdict-example-bonk")
+    file = capture("verdict-example")
+    record(f"verdict for {EXAMPLE_NAME} from live data", verdict is not None, verdict or "no verdict text", file)
+    attribution_here("verdict-example")
     need("back key returns to the entry screen", go_to_entry())
 
     # A pass needs every main check to run clear on live data, so a few tokens are tried in turn.
-    tried = [f"BONK: {verdict}"]
+    tried = [f"{EXAMPLE_NAME}: {verdict}"]
     passed = verdict == "Pass"
     if passed:
-        record("verdict pass (Pass)", True, "BONK", file)
+        record("verdict pass (Pass)", True, EXAMPLE_NAME, file)
     for name, address in PASS_CANDIDATES:
         if passed:
             break
@@ -334,7 +335,7 @@ def unhappy_paths():
         shell("svc data disable")
         time.sleep(6)
         try:
-            expect_problem("error-no-network", BONK, "Can't reach the internet")
+            expect_problem("error-no-network", EXAMPLE, "Can't reach the internet")
         finally:
             shell("svc wifi enable")
             shell("svc data enable")

@@ -20,7 +20,8 @@ WALLET = "com.solana.mwallet"
 PIN = "1234"
 TOKENS = [
     ("wrapped-sol", "So11111111111111111111111111111111111111112"),
-    ("bonk", "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"),
+    # The app's example token (Example.ADDRESS): Claudia on Solana.
+    ("claudia", "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM"),
 ]
 VERDICTS = ["Pass", "Caution", "Danger"]
 

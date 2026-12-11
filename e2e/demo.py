@@ -9,7 +9,7 @@ recording starts, so the video opens on Sniff's entry screen.
 
 What the video shows, in order:
   1. Sniff opens on the entry screen with the mascot.
-  2. "Try an example (BONK)" runs a real check and the verdict card and reasons show.
+  2. "Try an example" runs a real check and the verdict card and reasons show.
   3. The result is scrolled to "Data by CoinGecko API".
   4. Explore: trending tokens, the chain filter, a switch to Ethereum.
   5. Wallet: connect in the mock wallet, then approve the sign-in message, and Sniff

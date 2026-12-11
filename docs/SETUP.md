@@ -101,7 +101,7 @@ The demo video is recorded by the same emulator workflow, so it can be made agai
 2. When the run finishes green, the video is live at `https://sniff-api.netlify.app/sniff-demo.mp4` a minute or so later. It is also in the `sniff-e2e` artifact as `sniff-demo.mp4`.
 3. `video-report.txt` in the same artifact, and the run's summary page, give the video's length, size and a check that it is not black.
 
-What it records, in order: Sniff opening on the entry screen, one tap on "Try an example (BONK)" and the real verdict with its reasons, a scroll to "Data by CoinGecko API", Explore with the chain filter switched to Ethereum, then connect and sign in with Solana Mobile's mock wallet. Token checks go through the live proxy. The script is [`e2e/demo.py`](../e2e/demo.py), with a pause on each screen; change the `pause(...)` numbers to slow it down or speed it up. The recording stops by itself at 175 seconds.
+What it records, in order: Sniff opening on the entry screen, one tap on "Try an example" and the real verdict (the example token is now CLAUDIA; the video recorded before that change shows BONK) with its reasons, a scroll to "Data by CoinGecko API", Explore with the chain filter switched to Ethereum, then connect and sign in with Solana Mobile's mock wallet. Token checks go through the live proxy. The script is [`e2e/demo.py`](../e2e/demo.py), with a pause on each screen; change the `pause(...)` numbers to slow it down or speed it up. The recording stops by itself at 175 seconds.
 
 Setup that is not worth watching (setting a screen lock, unlocking the mock wallet, dismissing the first-run slides) happens before the recording starts.
 
@@ -131,7 +131,7 @@ The release APK has not been installed or run anywhere yet. Debug builds are sig
 
 ## Build status
 
-`./gradlew assembleDebug` builds cleanly and the 226 unit tests pass (`./gradlew testDebugUnitTest`).
+`./gradlew assembleDebug` builds cleanly and the 227 unit tests pass (`./gradlew testDebugUnitTest`).
 
 | | |
 | --- | --- |
