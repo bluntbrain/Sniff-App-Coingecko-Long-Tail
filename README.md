@@ -16,15 +16,15 @@ It is being built for the CoinGecko Long Tail hackathon.
 
 ## Install
 
-**Download the release APK:** [sniff-release-1.0.apk](https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/releases/download/v1.0.0/sniff-release-1.0.apk) from the [Sniff 1.0 release](https://github.com/bluntbrain/Sniff-App-Coingecko-Long-Tail/releases/tag/v1.0.0).
+**Download the APK:** [sniff-release-1.0.apk](https://sniff-api.netlify.app/sniff-release-1.0.apk) (5,145,374 bytes). The same file is committed in the repo at `proxy/public/sniff-release-1.0.apk`.
 
-**Mirror:** [sniff-api.netlify.app/sniff-release-1.0.apk](https://sniff-api.netlify.app/sniff-release-1.0.apk), the same file.
+The GitHub release asset at v1.0.0 still holds the earlier 1.0 build (5,112,606 bytes, SHA-256 `680ed012a466f2e2e6e43e78c2761116e6020e3f4e1906cb4a6f5f95d5030396`). The link above is the current build; use it until that asset is replaced.
 
 | | |
 | --- | --- |
-| App | `app.sniff.seeker`, version 1.0 (versionCode 1) |
-| Size | 5,112,606 bytes |
-| APK SHA-256 | `680ed012a466f2e2e6e43e78c2761116e6020e3f4e1906cb4a6f5f95d5030396` |
+| App | `app.sniff.seeker`, version 1.1 (versionCode 3) |
+| Size | 5,145,374 bytes |
+| APK SHA-256 | `02a7862de9377fd0788160e5b03d32a200663bd34d4201bc2bd3944fc453563b` |
 | Signing certificate SHA-256 | `60ebfb9a9ba6f710a042dec597c0ac6b4bb910f5107c31d3c3c5e2b46724bb54` |
 
 To check the file you downloaded:
@@ -35,7 +35,7 @@ sha256sum sniff-release-1.0.apk
 
 If you have a debug build of Sniff installed, uninstall it first. The release is signed with a new key, so Android will not install it over a debug build.
 
-This is the shrunk release build. Its signature verifies and it has been run on an emulator, not yet on a real phone. It was built before the verdict rebuild described below, so it still shows the older words (Looks normal, Careful, Looks dangerous) and the older rules. The new rules are in the code on master and in a debug build from it.
+This is the shrunk release build. Its signature verifies and it has been run on an emulator, not yet on a real phone. It carries the rebuilt verdict (Pass, Caution, Danger, with waived and not-run shown as their own states) and the share fix, so a bare X post link resolves to its token. The address fixes, the exchange-ticker scope on the venue check and the example-token swap are in the code on master, not in this APK.
 
 ## Demo video
 
