@@ -131,7 +131,9 @@ or with the environment variables `SNIFF_RELEASE_STORE_FILE`, `SNIFF_RELEASE_KEY
 
 The APK lands in `app/build/outputs/apk/release/app-release.apk`. Without the keystore the build stops with a message; it never makes an unsigned APK. Check the signature with `apksigner verify --print-certs`.
 
-The release APK has not been installed or run anywhere yet. Debug builds are signed with the default debug key.
+The [public build 9 APK](https://sniff-api.netlify.app/sniff.apk) uses the release variant with application ID `app.sniff.seeker.preview` and the separate preview signing key. It matches the app code at `ffdf526` with only the application ID changed in the build configuration. To reproduce that variant, use a local copy with the preview application ID in `app/build.gradle.kts` and supply the preview keystore through the signing settings above. Keep the namespace `app.sniff.seeker`. The original `app.sniff.seeker` package requires the original signing key for in-place updates.
+
+The two builds installed side by side on an Android 16 emulator. Build 9 returned a verdict for a shared token and signed in using Solana Mobile Fake Wallet. Debug builds use the default debug key.
 
 ## Build status
 

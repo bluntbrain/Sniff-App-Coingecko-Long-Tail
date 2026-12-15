@@ -26,7 +26,10 @@ import time
 from PIL import Image
 
 import drive
-from drive import OUT, SNIFF, WALLET, adb, dump, enter_pin_if_asked, find, log, shell, tap, tap_bounds, texts, wait_for, wait_scroll_for
+from drive import OUT, WALLET, adb, dump, enter_pin_if_asked, find, log, shell, tap, tap_bounds, texts, wait_for, wait_scroll_for
+
+SNIFF = os.environ.get("SNIFF_PACKAGE", drive.SNIFF)
+SNIFF_ACTIVITY = f"{SNIFF}/app.sniff.seeker.MainActivity"
 
 # The app's example token (Example.ADDRESS in the app). Claudia on Solana. An example, not a recommendation.
 EXAMPLE = "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM"
@@ -105,12 +108,12 @@ def check_no_crash(name, file=""):
             f.write(f"--- [{theme}] at {name}\n{crash}\n")
         adb("logcat", "-b", "crash", "-c")
         record(f"{name}: app did not crash", False, "crash trace is in crashes.txt", file)
-        shell(f"am start -n {SNIFF}/.MainActivity")
+        shell(f"am start -n {SNIFF_ACTIVITY}")
         time.sleep(5)
         raise Stop("crash")
     if not shell(f"pidof {SNIFF}").strip():
         record(f"{name}: app is still running", False, "no Sniff process", file)
-        shell(f"am start -n {SNIFF}/.MainActivity")
+        shell(f"am start -n {SNIFF_ACTIVITY}")
         time.sleep(5)
         raise Stop("app not running")
 
@@ -198,7 +201,7 @@ def first_run():
     shell(f"pm clear {SNIFF}")
     shell(f"cmd uimode night {'yes' if theme == 'dark' else 'no'}")
     time.sleep(2)
-    shell(f"am start -n {SNIFF}/.MainActivity")
+    shell(f"am start -n {SNIFF_ACTIVITY}")
     need("app opens on the first-run slides", wait_for(40, text="Skip") is not None)
     record("first-run slides", True, file=capture("onboarding"))
     need("Skip leaves the slides", tap(text="Skip", scroll=False))
@@ -346,7 +349,7 @@ def unhappy_paths():
 
 def wallet_flow():
     unlock_wallet()
-    shell(f"am start -n {SNIFF}/.MainActivity")
+    shell(f"am start -n {SNIFF_ACTIVITY}")
     need("on the entry screen", go_to_entry())
     need("wallet screen opens", tap(text="Connect wallet", scroll=False))
     need("wallet screen shows Connect your wallet", wait_for(30, text="Connect your wallet") is not None)

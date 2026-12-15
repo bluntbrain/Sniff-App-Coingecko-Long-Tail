@@ -5,7 +5,15 @@ set -u
 OUT="${E2E_OUT:-e2e-full-out}"
 mkdir -p "$OUT"
 
-adb uninstall app.sniff.seeker >/dev/null 2>&1 || true
+# The public demo can have a different application ID from the debug build.
+AAPT2=$(command -v aapt2 || find "${ANDROID_HOME:?}/build-tools" -name aapt2 -type f | sort -V | tail -1)
+SNIFF_PACKAGE=$("$AAPT2" dump packagename "$SNIFF_APK") || exit 1
+case "$SNIFF_PACKAGE" in
+  app.sniff.seeker|app.sniff.seeker.preview) ;;
+  *) echo "Unexpected Sniff package: $SNIFF_PACKAGE" >&2; exit 1 ;;
+esac
+export SNIFF_PACKAGE
+adb uninstall "$SNIFF_PACKAGE" >/dev/null 2>&1 || true
 adb install "$SNIFF_APK" || exit 1
 adb install -r "$WALLET_APK" || exit 1
 adb logcat -c

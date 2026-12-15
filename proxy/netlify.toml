@@ -9,6 +9,12 @@
 [build.environment]
   NODE_VERSION = "20"
 
+# Keep the existing APK path working for previously shared links.
+[[redirects]]
+  from = "/sniff.apk"
+  to = "/sniff-release-1.0.apk"
+  status = 200
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/:splat"

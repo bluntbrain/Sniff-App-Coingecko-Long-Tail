@@ -12,32 +12,32 @@ Share a post or link with a token address to Sniff, scan a QR code, or paste the
 
 It is being built for the CoinGecko Long Tail hackathon.
 
-> **Status:** the app builds and every feature under "What works today" is in the code with unit tests. It has passed one automated run on an emulator, and has not been run on a real phone yet. See "Verified, and not" for exactly what has been checked.
-
 ## Install
 
-**Download the APK:** [sniff-release-1.0.apk](https://sniff-api.netlify.app/sniff-release-1.0.apk) (5,145,374 bytes). The same file is committed in the repo at `proxy/public/sniff-release-1.0.apk`.
+**[Download Sniff 1.2.2 for Android (build 9)](https://sniff-api.netlify.app/sniff.apk)**
 
-The GitHub release asset at v1.0.0 still holds the earlier 1.0 build (5,112,606 bytes, SHA-256 `680ed012a466f2e2e6e43e78c2761116e6020e3f4e1906cb4a6f5f95d5030396`). The link above is the current build; use it until that asset is replaced.
+This is the signed demo build used for the new wallet verification recording. The [original download link](https://sniff-api.netlify.app/sniff-release-1.0.apk) serves the same APK. The filename is retained for compatibility. The GitHub release tagged v1.0.0 is older.
 
-| | |
+**Already have build 3?** Build 9 uses a separate app ID and signing key. Android installs it alongside build 3 and keeps each app’s data separate. Open the new installation from the installer. If you see two Sniff icons, check the version in Android’s App info. You can check a token without connecting a wallet.
+
+| Download | Verified value |
 | --- | --- |
-| App | `app.sniff.seeker`, version 1.1 (versionCode 3) |
-| Size | 5,145,374 bytes |
-| APK SHA-256 | `02a7862de9377fd0788160e5b03d32a200663bd34d4201bc2bd3944fc453563b` |
-| Signing certificate SHA-256 | `60ebfb9a9ba6f710a042dec597c0ac6b4bb910f5107c31d3c3c5e2b46724bb54` |
+| Package | `app.sniff.seeker.preview` |
+| Version | 1.2.2 (versionCode 9) |
+| Size | 7,122,200 bytes |
+| APK SHA-256 | `35b13a8effebec5f64b6293823a3378f7b8a2beda940ec9498838201ae79764c` |
+| Signing certificate SHA-256 | `76af0ee2bdb89c668f5e8f5a3232a7197d8110f0c48818c548709769df29d765` |
 
-To check the file you downloaded:
+Verify a download with Android SDK Build Tools.
 
 ```bash
-sha256sum sniff-release-1.0.apk
+curl -fL https://sniff-api.netlify.app/sniff.apk -o sniff.apk
+shasum -a 256 sniff.apk
+aapt2 dump badging sniff.apk | head -1
+apksigner verify --print-certs sniff.apk
 ```
 
-If you have a debug build of Sniff installed, uninstall it first. The release is signed with a new key, so Android will not install it over a debug build.
-
-This is the shrunk release build. Its signature verifies and it has been run on an emulator, not yet on a real phone. It carries the rebuilt verdict (Pass, Caution, Danger, with waived and not-run shown as their own states) and the share fix, so a bare X post link resolves to its token. The address fixes, the exchange-ticker scope on the venue check and the example-token swap are in the code on master, not in this APK.
-
-## Demo video
+## Earlier demo video
 
 **Watch the demo:** [sniff-api.netlify.app/sniff-demo.mp4](https://sniff-api.netlify.app/sniff-demo.mp4) (2 minutes 36 seconds, no sound).
 
@@ -153,10 +153,9 @@ A Pass means no red flag in the checks that ran. It does not mean the token is s
 | Real data | The parsers and the rules are tested against real responses saved from the live proxy: Bonk, Pepe, Wrapped BTC, USDT on Tron and trending pools, plus cirBTC on Arc, TWO, CLAUDIA and TripleT on Solana, USDT on Ethereum and USDC on Solana with their main pool's page, and one coin search answer. Their verdicts and reason lines are asserted in [`VerdictFixtureTest.kt`](app/src/test/java/app/sniff/seeker/check/VerdictFixtureTest.kt) |
 | Live proxy | The app's own check code was run on a computer against the live proxy for Wrapped SOL, Bonk and USDC. `/api/explain` was called by hand and answered |
 | Screens | The home, onboarding, Explore and result screens are drawn to images on a computer by a screenshot test (see "Screenshots"). The wallet and scan screens are not in it |
-| Release build | A signed, shrunk release APK builds (about 4.7 MB) and its signature verifies. It has not been installed or run anywhere, so shrinking has not been proven harmless at runtime |
+| Public build 9 | Verified the signed release variant on an Android 16 emulator. It installed alongside build 3, opened a shared Solana address, displayed a verdict and signed in with Solana Mobile Fake Wallet. The wallet verified `sniff.bluntbrain.com`. |
 | Emulator | [`e2e-emulator.yml`](.github/workflows/e2e-emulator.yml) passed once on an Android emulator: connect and sign in with Solana Mobile's mock wallet, token checks for Wrapped SOL and Bonk through the live proxy, and share to check. Details and limits in [docs/SETUP.md](docs/SETUP.md) |
-| Not done | Haptics, animations, the looping videos and onboarding are not tested on a real device, and have not been seen running anywhere. Only their rules are unit tested (which buzz, which picture, when to stay still) |
-| Not done | Nothing has been tried on a real phone: not the app, the camera scan or a real wallet app. The camera scan has not run on the emulator either |
+| Build 9 test limits | The release check used an emulator. Physical-device haptics, camera scanning and a real wallet approval remain unverified for this APK. |
 | Megafilter | Checked against the live proxy from a computer on 9 December 2026: the app's own finder got three tokens back. A real response is kept as a test fixture |
 
 
