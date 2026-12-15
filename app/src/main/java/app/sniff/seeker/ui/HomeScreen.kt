@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.sniff.seeker.CheckUiState
 import app.sniff.seeker.R
 import app.sniff.seeker.check.CheckMessages
@@ -504,7 +505,13 @@ fun Attribution(onOpen: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, description: String = text) {
+fun PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String = text,
+    compact: Boolean = false,
+) {
     val colors = Biscuit.colors
     val haptic = rememberHaptic()
     val interactions = remember { MutableInteractionSource() }
@@ -518,10 +525,16 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             }
             .semantics { contentDescription = description }
             .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) 8.dp else 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.titleMedium, color = colors.text)
+        val style = MaterialTheme.typography.titleMedium
+        Text(
+            text,
+            style = if (compact) style.copy(fontSize = 15.sp, lineHeight = 18.sp) else style,
+            textAlign = TextAlign.Center,
+            color = colors.text,
+        )
     }
 }
 

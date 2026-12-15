@@ -6,17 +6,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +54,6 @@ import app.sniff.seeker.check.Coverage
 import app.sniff.seeker.check.DipCheck
 import app.sniff.seeker.check.Networks
 import app.sniff.seeker.check.DipLevel
-import app.sniff.seeker.check.Reason
-import app.sniff.seeker.check.ReasonTone
 import app.sniff.seeker.check.TokenFacts
 import app.sniff.seeker.check.TokenReport
 import app.sniff.seeker.check.Verdict
@@ -63,10 +63,6 @@ import app.sniff.seeker.feel.MascotAssets
 import app.sniff.seeker.feel.motionAllowed
 import app.sniff.seeker.feel.appear
 import app.sniff.seeker.feel.rememberHaptic
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import app.sniff.seeker.feel.shake
 import app.sniff.seeker.feel.washColor
 import app.sniff.seeker.ui.theme.Biscuit
@@ -176,13 +172,17 @@ fun ResultScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 // Which checks ran and which did not. Always from the rules, never from the model.
-                Text(report.headline, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                Text(
+                    remember(report.headline, colors.text) { emphasizeEvidence(report.headline, colors.text) },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.text,
+                )
                 if (sentence != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(sentence, style = MaterialTheme.typography.bodyMedium, color = colors.text)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Summary written by AI from the reasons below. The verdict comes from Sniff's fixed rules.",
+                        "AI summary. Sniff’s rules decide the verdict.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.muted,
                     )
@@ -214,12 +214,7 @@ fun ResultScreen(
                     color = colors.text,
                     modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.height(10.dp))
-                ReasonTally(report.reasons)
-                Spacer(Modifier.height(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    report.reasons.forEach { ReasonRow(it) }
-                }
+                VerdictChecklist(report.reasons)
                 if (report.notes.isNotEmpty()) Spacer(Modifier.height(6.dp))
                 report.notes.forEach {
                     Spacer(Modifier.height(8.dp))
@@ -255,8 +250,6 @@ fun ResultScreen(
 @Composable
 private fun NumbersCard(facts: TokenFacts, onOpenLink: (String) -> Unit) {
     val colors = Biscuit.colors
-    val clipboard = LocalClipboardManager.current
-    var copied by remember(facts.address) { mutableStateOf(false) }
     StickerCard {
         Text(
             "The numbers",
@@ -273,27 +266,51 @@ private fun NumbersCard(facts: TokenFacts, onOpenLink: (String) -> Unit) {
             NumberRow("Liquidity", facts.liquidityUsd?.let(VerdictRules::usd))
         }
         Spacer(Modifier.height(14.dp))
-        // Stacked, so neither label wraps on a narrow phone.
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(
-                if (facts.coinId != null) "View on CoinGecko" else "View on GeckoTerminal",
-                onClick = { onOpenLink(tokenPageUrl(facts)) },
-            )
-            PillButton(
-                if (copied) "Copied" else "Copy address",
-                onClick = {
-                    clipboard.setText(AnnotatedString(facts.address))
-                    copied = true
-                },
-                description = "Copy the token address",
-            )
-        }
+        TokenActions(facts, onOpenLink)
         if (facts.coinId == null) {
             Spacer(Modifier.height(8.dp))
             Text(
                 "CoinGecko doesn't list this token. GeckoTerminal is CoinGecko's on-chain site.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun TokenActions(facts: TokenFacts, onOpenLink: (String) -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(facts.address) { mutableStateOf(false) }
+    val site = if (facts.coinId != null) "CoinGecko" else "GeckoTerminal"
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Keep both touch targets on one line. Shorten the labels before shrinking the text.
+        val room = maxWidth / LocalDensity.current.fontScale
+        val fullLabel = room >= if (facts.coinId != null) 260.dp else 316.dp
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PillButton(
+                if (fullLabel) "View on $site" else site,
+                onClick = { onOpenLink(tokenPageUrl(facts)) },
+                description = "View on $site",
+                modifier = Modifier.weight(if (fullLabel || room < 236.dp) 1.35f else 1.1f).fillMaxHeight(),
+                compact = true,
+            )
+            PillButton(
+                when {
+                    copied -> "Copied"
+                    room < 236.dp -> "Copy"
+                    else -> "Copy address"
+                },
+                onClick = {
+                    clipboard.setText(AnnotatedString(facts.address))
+                    copied = true
+                },
+                description = if (copied) "Token address copied" else "Copy the token address",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                compact = true,
             )
         }
     }
@@ -547,104 +564,6 @@ fun TokenRow(facts: TokenFacts, modifier: Modifier = Modifier) {
 object ResultTags {
     const val TOKEN_ROW = "result-token-row"
     const val TOKEN_IMAGE = "result-token-image"
-}
-
-/** How a check's outcome is drawn. Only a clear check is green, and only a waived one is a hollow ring. */
-private class ToneLook(val color: Color, val label: String, val hollow: Boolean = false)
-
-@Composable
-private fun toneLook(tone: ReasonTone): ToneLook {
-    val colors = Biscuit.colors
-    return when (tone) {
-        ReasonTone.BAD -> ToneLook(colors.danger, "Red flag")
-        ReasonTone.WARN -> ToneLook(colors.careful, "Caution")
-        ReasonTone.WAIVED -> ToneLook(colors.text, "Waived", hollow = true)
-        ReasonTone.UNKNOWN -> ToneLook(colors.muted, "Not run")
-        ReasonTone.NO_SOURCE -> ToneLook(colors.muted, "Not run: no source", hollow = true)
-        ReasonTone.NEUTRAL -> ToneLook(colors.muted, "Note")
-        ReasonTone.GOOD -> ToneLook(colors.safe, "Clear")
-    }
-}
-
-@Composable
-private fun ToneMark(look: ToneLook, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(12.dp)
-            .clip(CircleShape)
-            .then(if (look.hollow) Modifier.border(3.dp, look.color, CircleShape) else Modifier.background(look.color)),
-    )
-}
-
-/** What the tally calls each outcome, one and many. */
-private fun tallyWord(tone: ReasonTone, n: Int): String = when (tone) {
-    ReasonTone.BAD -> if (n == 1) "red flag" else "red flags"
-    ReasonTone.WARN -> if (n == 1) "caution" else "cautions"
-    ReasonTone.WAIVED -> "waived"
-    ReasonTone.UNKNOWN -> "not run"
-    ReasonTone.NO_SOURCE -> "no source"
-    ReasonTone.NEUTRAL -> if (n == 1) "note" else "notes"
-    ReasonTone.GOOD -> "clear"
-}
-
-/** The count of each outcome, so the whole result can be read before any row is. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ReasonTally(reasons: List<Reason>) {
-    val colors = Biscuit.colors
-    val counts = ReasonTone.entries.map { tone -> tone to reasons.count { it.tone == tone } }.filter { it.second > 0 }
-    val spoken = counts.joinToString(", ") { (tone, n) -> "$n ${tallyWord(tone, n)}" }
-    FlowRow(
-        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        counts.forEach { (tone, n) ->
-            val look = toneLook(tone)
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(colors.surface2)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToneMark(look)
-                Spacer(Modifier.size(6.dp))
-                Text("$n ${tallyWord(tone, n)}", style = MaterialTheme.typography.labelMedium, color = colors.text)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReasonRow(reason: Reason) {
-    val colors = Biscuit.colors
-    val look = toneLook(reason.tone)
-    val waived = reason.tone == ReasonTone.WAIVED
-    // A waived fact sits in its own box, so it is never read as one of the clear checks.
-    val box = RoundedCornerShape(14.dp)
-    Row(
-        modifier = if (waived) {
-            Modifier
-                .fillMaxWidth()
-                .clip(box)
-                .background(colors.surface2)
-                .border(2.dp, colors.outline, box)
-                .padding(12.dp)
-        } else {
-            Modifier
-        },
-        verticalAlignment = Alignment.Top,
-    ) {
-        ToneMark(look, Modifier.padding(top = 5.dp))
-        Spacer(Modifier.size(12.dp))
-        Column {
-            val label = if (waived) "Waived: ${reason.check?.label ?: "a red flag"}, not counted" else look.label
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = if (waived) colors.text else colors.muted)
-            Spacer(Modifier.height(2.dp))
-            Text(reason.text, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-        }
-    }
 }
 
 @Preview(name = "Result, danger")
