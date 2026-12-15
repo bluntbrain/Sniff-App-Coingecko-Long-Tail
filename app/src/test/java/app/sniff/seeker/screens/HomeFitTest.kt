@@ -1,6 +1,9 @@
 package app.sniff.seeker.screens
 
+import android.provider.Settings
+import android.view.TextureView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.activity.ComponentActivity
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import androidx.core.view.allViews
 import app.sniff.seeker.CheckUiState
 import app.sniff.seeker.check.CheckMessages
 import app.sniff.seeker.check.Example
@@ -81,6 +85,32 @@ class HomeFitTest {
 
     @Test @Config(qualifiers = "w360dp-h568dp-xhdpi")
     fun fitsSmallPhoneDark() = measure(CheckUiState(), dark = true, minMascot = 120)
+
+    @Test @Config(qualifiers = "w360dp-h568dp-xhdpi")
+    fun tappingWithReducedMotionShowsAStillThenReturnsToIdle() {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        compose.setContent {
+            SniffTheme(darkTheme = true) {
+                HomeScreen(CheckUiState(), null, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            }
+        }
+        val dog = compose.onNodeWithTag(HomeTags.MASCOT)
+        val bounds = dog.getUnclippedBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+        dog.performClick()
+        // Let the mascot inside BoxWithConstraints compose before timing the still.
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(400)
+        assertEquals("Waving a paw", dog.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        assertEquals(bounds, dog.getUnclippedBoundsInRoot())
+        compose.runOnIdle {
+            assertTrue(compose.activity.window.decorView.allViews.none { it is TextureView })
+        }
+        compose.mainClock.advanceTimeBy(800)
+        assertEquals("Sitting", dog.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        compose.mainClock.autoAdvance = true
+    }
 
     @Test @Config(qualifiers = "w360dp-h568dp-xhdpi")
     fun fitsSmallPhoneWithAddressTyped() = measure(CheckUiState(input = Example.ADDRESS), dark = false, minMascot = 120)

@@ -4,7 +4,11 @@ import app.sniff.seeker.check.CheckProblemKind
 import app.sniff.seeker.check.Verdict
 
 /** The moods the mascot can be shown in. [key] is the word used in the art file names. */
-enum class MascotState(val key: String, val playOnce: Boolean = false) {
+enum class MascotState(
+    val key: String,
+    val playOnce: Boolean = false,
+    val tapDescription: String? = null,
+) {
     IDLE("idle"),
     PASTED("paste", playOnce = true),
     LOADING("loading"),
@@ -16,6 +20,11 @@ enum class MascotState(val key: String, val playOnce: Boolean = false) {
     SIGNED("signed", playOnce = true),
     EMPTY("empty"),
     ERROR("error"),
+    WAVE("wave", playOnce = true, tapDescription = "Waving a paw"),
+    FLOP("flop", playOnce = true, tapDescription = "Tumbling forward"),
+    SNEEZE("sneeze", playOnce = true, tapDescription = "Sneezing"),
+    PEEK("peek", playOnce = true, tapDescription = "Playing peekaboo"),
+    HOWL("howl", playOnce = true, tapDescription = "Howling"),
 }
 
 enum class MascotShow { VIDEO, POSTER, FALLBACK }
@@ -26,6 +35,8 @@ enum class MascotShow { VIDEO, POSTER, FALLBACK }
  * simply falls back: loop, then poster, then the older still picture.
  */
 object MascotAssets {
+    val tapReactions = MascotState.entries.filter { it.tapDescription != null }
+
     /** Width over height of the window for both the portrait loops and the cropped reactions. */
     const val WINDOW_ASPECT = 3f / 4f
 

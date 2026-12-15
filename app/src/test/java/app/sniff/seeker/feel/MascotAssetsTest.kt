@@ -9,10 +9,15 @@ import org.junit.Test
 
 class MascotAssetsTest {
     @Test
-    fun `only paste, successful signing and verdicts play once`() {
+    fun `tap reactions play once and stay separate from app events`() {
+        assertEquals(
+            listOf(MascotState.WAVE, MascotState.FLOP, MascotState.SNEEZE, MascotState.PEEK, MascotState.HOWL),
+            MascotAssets.tapReactions,
+        )
+        assertEquals(5, MascotAssets.tapReactions.map { it.tapDescription }.distinct().size)
         assertEquals(
             setOf(MascotState.PASTED, MascotState.SIGNED, MascotState.NORMAL, MascotState.CAREFUL,
-                MascotState.DANGER, MascotState.NO_DATA),
+                MascotState.DANGER, MascotState.NO_DATA) + MascotAssets.tapReactions,
             MascotState.entries.filter { it.playOnce }.toSet(),
         )
         assertEquals(MascotState.SIGNED, MascotAssets.forWallet(false, false, true, justSigned = true))

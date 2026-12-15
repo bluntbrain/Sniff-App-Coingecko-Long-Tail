@@ -42,6 +42,7 @@ import app.sniff.seeker.feel.bounceIn
 import app.sniff.seeker.feel.breathing
 import app.sniff.seeker.feel.motionAllowed
 import app.sniff.seeker.ui.theme.Biscuit
+import kotlinx.coroutines.delay
 
 /**
  * The mascot for a mood: a silent loop or a single reaction, with a still poster under it
@@ -64,9 +65,12 @@ fun MascotLoop(
     val dark = Biscuit.colors.isDark
     var finished by remember(state) { mutableStateOf(false) }
     val loopId = remember(state, dark) { find(context, MascotAssets.loopNames(state, dark), "raw") }
-    val animate = motionAllowed() && !finished && loopId != 0
+    val canPlay = motionAllowed() && loopId != 0
+    val animate = canPlay && !finished
     // Hold the opening pose during decoder startup. The settled verdict would give away the reaction.
     val pose = when {
+        // The tap posters show the peak gesture for reduced motion. Videos start and end seated.
+        state.tapDescription != null && canPlay -> MascotState.IDLE
         !animate || !state.playOnce -> state
         state == MascotState.SIGNED -> MascotState.CONNECTED
         else -> MascotState.IDLE
@@ -74,7 +78,10 @@ fun MascotLoop(
     val posterId = remember(pose, dark) { find(context, MascotAssets.posterNames(pose, dark), "drawable") }
     val show = MascotAssets.show(hasLoop = loopId != 0, hasPoster = posterId != 0, motionAllowed = animate)
     if (state.playOnce && !animate) {
-        LaunchedEffect(state) { onFinished() }
+        LaunchedEffect(state) {
+            if (state.tapDescription != null && !canPlay) delay(1_000L)
+            onFinished()
+        }
     }
 
     if (show == MascotShow.FALLBACK) {

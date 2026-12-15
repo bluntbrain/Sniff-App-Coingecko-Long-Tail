@@ -43,7 +43,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,11 +59,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sniff.seeker.CheckUiState
@@ -127,6 +131,7 @@ fun HomeScreen(
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var seenPaste by remember { mutableIntStateOf(state.pasteId) }
+    var nextReaction by rememberSaveable { mutableIntStateOf(0) }
     val justPasted = state.pasteId > seenPaste
     LaunchedEffect(state.pasteId, state.loading, state.problem, state.input.isEmpty()) {
         if (state.loading || state.problem != null || state.input.isEmpty() || state.pasteId == 0) {
@@ -207,7 +212,12 @@ fun HomeScreen(
                                         onFinished = { seenPaste = state.pasteId },
                                     )
                                 }
-                                else -> MascotLoop(MascotState.IDLE, R.drawable.sniff_nose_up, mascot, height)
+                                else -> TappablePuppy(mascot, height) {
+                                    val reactions = MascotAssets.tapReactions
+                                    val reaction = reactions[nextReaction]
+                                    nextReaction = (nextReaction + 1) % reactions.size
+                                    reaction
+                                }
                             }
                         }
                     }
@@ -536,6 +546,39 @@ fun PillButton(
             color = colors.text,
         )
     }
+}
+
+/** Only composed while idle. Leaving this branch cancels both the playing and pending gestures. */
+@Composable
+private fun TappablePuppy(modifier: Modifier, height: Dp, next: () -> MascotState) {
+    val haptic = rememberHaptic()
+    var mood by remember { mutableStateOf(MascotState.IDLE) }
+    var queued by remember { mutableStateOf(false) }
+    MascotLoop(
+        state = mood,
+        fallback = R.drawable.sniff_nose_up,
+        modifier = modifier
+            .semantics {
+                contentDescription = "Sniff the puppy"
+                stateDescription = mood.tapDescription ?: "Sitting"
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClickLabel = "Play with Sniff",
+            ) {
+                if (!queued) {
+                    haptic(HapticEvent.TAP)
+                    if (mood == MascotState.IDLE) mood = next() else queued = true
+                }
+            },
+        height = height,
+        onFinished = {
+            mood = if (queued) next() else MascotState.IDLE
+            queued = false
+        },
+    )
 }
 
 @Preview(name = "Home")
