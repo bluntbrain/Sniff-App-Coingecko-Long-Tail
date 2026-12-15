@@ -17,6 +17,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -53,6 +58,12 @@ fun ConnectScreen(
     // If we already know there is no wallet app, say so before the user taps Connect.
     val problem = state.problem
         ?: WalletMessages.noWallet().takeIf { !state.walletInstalled && !state.isConnected && !state.isBusy }
+    // Each successful sign produces a fresh byte array. Opening an already signed wallet is quiet.
+    var seenSignature by remember { mutableStateOf(state.signature) }
+    LaunchedEffect(state.busy, problem) {
+        // A retry can interrupt the celebration and then return the old signature on cancellation.
+        if (state.isBusy || problem != null) seenSignature = state.signature
+    }
 
     Box(
         modifier = modifier
@@ -82,8 +93,10 @@ fun ConnectScreen(
                     busy = state.isBusy,
                     hasProblem = problem != null,
                     connected = state.isConnected,
+                    justSigned = state.signedIn && state.signature != null && state.signature !== seenSignature,
                 ),
                 fallback = puppyFor(state, problem),
+                onFinished = { seenSignature = state.signature },
             )
 
             Headline(state)
@@ -129,6 +142,7 @@ private fun Headline(state: WalletUiState) {
         state.busy == WalletBusy.CONNECTING -> "Opening your wallet…" to "Say yes in your wallet to connect."
         state.busy == WalletBusy.SIGNING -> "Waiting for your wallet…" to "Check the message, then approve it in your wallet."
         state.busy == WalletBusy.DISCONNECTING -> "Disconnecting…" to "One moment."
+        state.signedIn && state.problem != null -> "Still signed in" to "Your previous sign-in is still active."
         state.signedIn -> "You're signed in" to "Your wallet signed the message. Sniff knows it's really you."
         state.isConnected -> "Wallet connected" to "One more step: sign a short message to prove the wallet is yours."
         else -> "Connect your wallet" to "It's optional. You can check tokens without it. Sniff only sees your public address."

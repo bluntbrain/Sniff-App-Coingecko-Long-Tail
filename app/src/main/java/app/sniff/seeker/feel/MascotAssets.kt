@@ -4,14 +4,16 @@ import app.sniff.seeker.check.CheckProblemKind
 import app.sniff.seeker.check.Verdict
 
 /** The moods the mascot can be shown in. [key] is the word used in the art file names. */
-enum class MascotState(val key: String) {
+enum class MascotState(val key: String, val playOnce: Boolean = false) {
     IDLE("idle"),
+    PASTED("paste", playOnce = true),
     LOADING("loading"),
-    NORMAL("safe"),
-    CAREFUL("careful"),
-    DANGER("danger"),
-    NO_DATA("nodata"),
+    NORMAL("safe", playOnce = true),
+    CAREFUL("careful", playOnce = true),
+    DANGER("danger", playOnce = true),
+    NO_DATA("nodata", playOnce = true),
     CONNECTED("connected"),
+    SIGNED("signed", playOnce = true),
     EMPTY("empty"),
     ERROR("error"),
 }
@@ -24,7 +26,7 @@ enum class MascotShow { VIDEO, POSTER, FALLBACK }
  * simply falls back: loop, then poster, then the older still picture.
  */
 object MascotAssets {
-    /** Width over height of the window the art is shown through (the art itself is 9:16). */
+    /** Width over height of the window for both the portrait loops and the cropped reactions. */
     const val WINDOW_ASPECT = 3f / 4f
 
     /**
@@ -52,9 +54,10 @@ object MascotAssets {
     }
 
     /** The wallet screen: busy wins, then a problem, then connected. */
-    fun forWallet(busy: Boolean, hasProblem: Boolean, connected: Boolean): MascotState = when {
+    fun forWallet(busy: Boolean, hasProblem: Boolean, connected: Boolean, justSigned: Boolean = false): MascotState = when {
         busy -> MascotState.LOADING
         hasProblem -> MascotState.ERROR
+        connected && justSigned -> MascotState.SIGNED
         connected -> MascotState.CONNECTED
         else -> MascotState.IDLE
     }

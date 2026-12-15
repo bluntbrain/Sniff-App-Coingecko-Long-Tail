@@ -39,7 +39,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,6 +125,16 @@ fun HomeScreen(
     val choices = state.choices
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    var seenPaste by remember { mutableIntStateOf(state.pasteId) }
+    val justPasted = state.pasteId > seenPaste
+    LaunchedEffect(state.pasteId, state.loading, state.problem, state.input.isEmpty()) {
+        if (state.loading || state.problem != null || state.input.isEmpty() || state.pasteId == 0) {
+            seenPaste = state.pasteId
+        } else if (justPasted) {
+            focus.clearFocus()
+            keyboard?.hide()
+        }
+    }
     // Put the keyboard away first, so the answer is not hidden behind it.
     val check = {
         focus.clearFocus()
@@ -185,6 +200,12 @@ fun HomeScreen(
                                     mascot,
                                     height,
                                 )
+                                justPasted -> key(state.pasteId) {
+                                    MascotLoop(
+                                        MascotState.PASTED, R.drawable.sniff_nose_up, mascot, height,
+                                        onFinished = { seenPaste = state.pasteId },
+                                    )
+                                }
                                 else -> MascotLoop(MascotState.IDLE, R.drawable.sniff_nose_up, mascot, height)
                             }
                         }

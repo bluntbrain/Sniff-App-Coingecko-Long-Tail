@@ -9,6 +9,19 @@ import org.junit.Test
 
 class MascotAssetsTest {
     @Test
+    fun `only paste, successful signing and verdicts play once`() {
+        assertEquals(
+            setOf(MascotState.PASTED, MascotState.SIGNED, MascotState.NORMAL, MascotState.CAREFUL,
+                MascotState.DANGER, MascotState.NO_DATA),
+            MascotState.entries.filter { it.playOnce }.toSet(),
+        )
+        assertEquals(MascotState.SIGNED, MascotAssets.forWallet(false, false, true, justSigned = true))
+        assertEquals(MascotState.LOADING, MascotAssets.forWallet(true, false, true, justSigned = true))
+        assertEquals(MascotState.ERROR, MascotAssets.forWallet(false, true, true, justSigned = true))
+        assertEquals(MascotState.IDLE, MascotAssets.forWallet(false, false, false, justSigned = true))
+    }
+
+    @Test
     fun `file names follow the art naming, and dark mode tries a dark file first`() {
         assertEquals(listOf("loop_idle"), MascotAssets.loopNames(MascotState.IDLE, dark = false))
         assertEquals(listOf("loop_idle_dark", "loop_idle"), MascotAssets.loopNames(MascotState.IDLE, dark = true))

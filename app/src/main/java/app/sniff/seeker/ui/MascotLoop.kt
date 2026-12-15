@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -42,7 +44,7 @@ import app.sniff.seeker.feel.motionAllowed
 import app.sniff.seeker.ui.theme.Biscuit
 
 /**
- * The mascot for a mood: a short silent looping video, with a still poster under it
+ * The mascot for a mood: a silent loop or a single reaction, with a still poster under it
  * while it loads. The art has the app's background colour painted into it, so it is
  * drawn straight onto the screen with no card, border or backing colour, and its edges
  * are faded into the background so no rectangle shows. If the phone has animations
@@ -55,12 +57,25 @@ fun MascotLoop(
     @DrawableRes fallback: Int,
     modifier: Modifier = Modifier,
     height: Dp = 232.dp,
+    onStarted: () -> Unit = {},
+    onFinished: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val dark = Biscuit.colors.isDark
+    var finished by remember(state) { mutableStateOf(false) }
     val loopId = remember(state, dark) { find(context, MascotAssets.loopNames(state, dark), "raw") }
-    val posterId = remember(state, dark) { find(context, MascotAssets.posterNames(state, dark), "drawable") }
-    val show = MascotAssets.show(hasLoop = loopId != 0, hasPoster = posterId != 0, motionAllowed = motionAllowed())
+    val animate = motionAllowed() && !finished && loopId != 0
+    // Hold the opening pose during decoder startup. The settled verdict would give away the reaction.
+    val pose = when {
+        !animate || !state.playOnce -> state
+        state == MascotState.SIGNED -> MascotState.CONNECTED
+        else -> MascotState.IDLE
+    }
+    val posterId = remember(pose, dark) { find(context, MascotAssets.posterNames(pose, dark), "drawable") }
+    val show = MascotAssets.show(hasLoop = loopId != 0, hasPoster = posterId != 0, motionAllowed = animate)
+    if (state.playOnce && !animate) {
+        LaunchedEffect(state) { onFinished() }
+    }
 
     if (show == MascotShow.FALLBACK) {
         Image(
@@ -76,8 +91,7 @@ fun MascotLoop(
     }
 
     val bg = Biscuit.colors.bg
-    // The art is 9:16 with empty background above and below the puppy. This window shows
-    // the full width and the middle of the height, so the puppy stays large.
+    // The 3:4 reactions fill the window. Older 9:16 loops have empty space above and below.
     Box(
         modifier
             .height(height)
@@ -114,7 +128,14 @@ fun MascotLoop(
             )
         }
         if (show == MascotShow.VIDEO) {
-            key(loopId) { LoopVideo(loopId, Modifier.fillMaxSize()) }
+            key(loopId) {
+                LoopVideo(
+                    rawId = loopId,
+                    looping = !state.playOnce,
+                    onStarted = onStarted,
+                    onFinished = { finished = true },
+                )
+            }
         }
     }
 }
@@ -127,13 +148,13 @@ private fun find(context: Context, names: List<String>, type: String): Int =
         context.resources.getIdentifier(name, type, context.packageName).takeIf { it != 0 }
     } ?: 0
 
-/** Plays a raw video on a loop: muted, no controls, centre-cropped. Hides itself if it cannot play. */
+/** Muted, no controls, centre-cropped. Returns to the poster on completion or decoder failure. */
 @Composable
-private fun LoopVideo(rawId: Int, modifier: Modifier = Modifier) {
+private fun LoopVideo(rawId: Int, looping: Boolean, onStarted: () -> Unit, onFinished: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    var failed by remember { mutableStateOf(false) }
-    if (failed) return
-    val player = remember { LoopPlayer(context, rawId, onFail = { failed = true }) }
+    val started by rememberUpdatedState(onStarted)
+    val finished by rememberUpdatedState(onFinished)
+    val player = remember { LoopPlayer(context, rawId, looping, { started() }, { finished() }) }
     DisposableEffect(player) {
         onDispose { player.release() }
     }
@@ -149,14 +170,16 @@ private fun LoopVideo(rawId: Int, modifier: Modifier = Modifier) {
                 surfaceTextureListener = player.listenerFor(this)
             }
         },
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
     )
 }
 
 private class LoopPlayer(
     private val context: Context,
     private val rawId: Int,
-    private val onFail: () -> Unit,
+    private val looping: Boolean,
+    private val onStarted: () -> Unit,
+    private val onFinished: () -> Unit,
 ) {
     private var media: MediaPlayer? = null
     private var surface: Surface? = null
@@ -186,7 +209,7 @@ private class LoopPlayer(
                 player.setDataSource(file.fileDescriptor, file.startOffset, file.length)
             }
             surface = Surface(texture).also(player::setSurface)
-            player.isLooping = true
+            player.isLooping = looping
             player.setVolume(0f, 0f)
             player.setOnPreparedListener {
                 prepared = true
@@ -196,11 +219,18 @@ private class LoopPlayer(
             player.setOnInfoListener { source, what, _ ->
                 if (source === media && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                     view.animate().alpha(1f).setDuration(Motion.LOOP_FADE_MS).start()
+                    onStarted()
                 }
                 false
             }
-            player.setOnErrorListener { _, _, _ ->
-                fail()
+            player.setOnCompletionListener {
+                if (it === media && !looping) {
+                    prepared = false
+                    onFinished()
+                }
+            }
+            player.setOnErrorListener { source, _, _ ->
+                if (source === media) fail()
                 true
             }
             player.prepareAsync()
@@ -238,7 +268,7 @@ private class LoopPlayer(
 
     private fun fail() {
         release()
-        onFail()
+        onFinished()
     }
 
     fun release() {

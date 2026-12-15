@@ -22,7 +22,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +60,7 @@ import app.sniff.seeker.check.Verdict
 import app.sniff.seeker.check.VerdictRules
 import app.sniff.seeker.feel.HapticEvent
 import app.sniff.seeker.feel.MascotAssets
+import app.sniff.seeker.feel.motionAllowed
 import app.sniff.seeker.feel.appear
 import app.sniff.seeker.feel.rememberHaptic
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -71,6 +74,9 @@ import app.sniff.seeker.ui.theme.BiscuitColors
 import app.sniff.seeker.ui.theme.SniffTheme
 import app.sniff.seeker.wallet.WalletMessages
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 private class VerdictLook(
     val title: String,
@@ -107,6 +113,19 @@ fun ResultScreen(
     val colors = Biscuit.colors
     val look = lookFor(report, colors)
     val facts = report.facts
+    val motion = motionAllowed()
+    val firstFrame = remember(report) { CompletableDeferred<Unit>() }
+    var showCards by remember(report) { mutableStateOf(!motion) }
+    if (!showCards) {
+        LaunchedEffect(report) {
+            // Give the expression a head start, but never hold the answer for a slow decoder.
+            withTimeoutOrNull(650L) {
+                firstFrame.await()
+                delay(360L)
+            }
+            showCards = true
+        }
+    }
 
     Box(
         modifier = modifier
@@ -127,10 +146,15 @@ fun ResultScreen(
                 PillButton("Back", onClick = onBack)
             }
 
-            MascotLoop(
-                state = MascotAssets.forVerdict(report.verdict, report.enoughData),
-                fallback = look.puppy,
-            )
+            key(report) {
+                MascotLoop(
+                    state = MascotAssets.forVerdict(report.verdict, report.enoughData),
+                    fallback = look.puppy,
+                    onStarted = { firstFrame.complete(Unit) },
+                    onFinished = { showCards = true },
+                )
+            }
+            if (!showCards) return@Column
 
             StickerCard(
                 modifier = Modifier

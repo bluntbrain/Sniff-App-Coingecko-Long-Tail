@@ -50,6 +50,8 @@ data class CheckUiState(
     val resolving: Boolean = false,
     /** True when the token on screen, or the choices, came from the words of a shared post. */
     val fromPost: Boolean = false,
+    /** Repeating Paste with the same address is still a new interaction. */
+    val pasteId: Int = 0,
 )
 
 class CheckViewModel : ViewModel() {
@@ -72,10 +74,18 @@ class CheckViewModel : ViewModel() {
     private var job: Job? = null
 
     fun onInputChange(text: String) {
+        // The native Paste menu can replace a selected address with one of the same length.
+        val inserted = text.length - text.commonPrefixWith(input).length - text.commonSuffixWith(input).length
+        if (inserted > 1) onPaste(text) else setInput(text, pasted = false)
+    }
+
+    private fun setInput(text: String, pasted: Boolean) {
         // Addresses never contain spaces or line breaks, and pasted text often does.
         val cleaned = text.filterNot { it.isWhitespace() }.take(MAX_INPUT)
         input = cleaned
-        _state.update { it.copy(input = cleaned, problem = null) }
+        _state.update {
+            it.copy(input = cleaned, problem = null, pasteId = if (pasted) it.pasteId + 1 else it.pasteId)
+        }
     }
 
     fun check() {
@@ -174,7 +184,10 @@ class CheckViewModel : ViewModel() {
     }
 
     /** Puts pasted text in the box. A pasted link is cut down to the address inside it. */
-    fun onPaste(text: String) = onInputChange(AddressFinder.find(text) ?: text)
+    fun onPaste(text: String) {
+        val address = AddressFinder.find(text)
+        setInput(address ?: text, pasted = address != null)
+    }
 
     /** Leaves the result screen and gets ready for the next address. */
     fun closeReport() {
