@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -34,6 +35,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.sniff.seeker.feel.MascotAssets
 import app.sniff.seeker.feel.MascotShow
 import app.sniff.seeker.feel.MascotState
+import app.sniff.seeker.feel.Motion
 import app.sniff.seeker.feel.bounceIn
 import app.sniff.seeker.feel.breathing
 import app.sniff.seeker.feel.motionAllowed
@@ -80,6 +82,9 @@ fun MascotLoop(
         modifier
             .height(height)
             .aspectRatio(MascotAssets.WINDOW_ASPECT)
+            // The TextureView's center-crop transform can draw past its measured bounds.
+            // Clip the whole window so the video cannot cover controls above or below it.
+            .clipToBounds()
             .drawWithContent {
                 drawContent()
                 // Melt the four edges into the screen, in case a phone shows the video's
@@ -164,6 +169,8 @@ private class LoopPlayer(
         override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = crop(view)
 
         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+            view.animate().cancel()
+            view.alpha = 0f
             release()
             return true
         }
@@ -186,8 +193,10 @@ private class LoopPlayer(
                 crop(view)
                 if (playing) it.start()
             }
-            player.setOnInfoListener { _, what, _ ->
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) view.alpha = 1f
+            player.setOnInfoListener { source, what, _ ->
+                if (source === media && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                    view.animate().alpha(1f).setDuration(Motion.LOOP_FADE_MS).start()
+                }
                 false
             }
             player.setOnErrorListener { _, _, _ ->

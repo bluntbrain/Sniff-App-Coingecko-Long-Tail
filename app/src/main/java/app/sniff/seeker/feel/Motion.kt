@@ -4,6 +4,7 @@ import android.provider.Settings
 import androidx.compose.animation.Animatable as ColorAnimatable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -34,6 +35,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
 
 /** The numbers behind the app's motion, in one place. */
 object Motion {
@@ -43,6 +46,7 @@ object Motion {
     const val WASH_MS = 600
     const val SHAKE_MS = 450
     const val BREATH_MS = 2600
+    const val LOOP_FADE_MS = 150L
     const val PRESSED_SCALE = 0.96f
 
     /**
@@ -53,6 +57,10 @@ object Motion {
 
     /** How long card number [index] waits before it appears. Later cards share the last slot. */
     fun staggerDelayMs(index: Int): Int = index.coerceIn(0, STAGGER_MAX_STEPS) * STAGGER_STEP_MS
+
+    /** One smooth wave per cycle, with each dot peaking a third of a cycle later. */
+    fun dotPulse(phase: Float, index: Int): Float =
+        (0.5 + 0.5 * cos(2 * PI * (phase - index / 3.0))).toFloat()
 }
 
 @Composable
@@ -171,29 +179,30 @@ fun washColor(from: Color, to: Color): Color {
 /** Three dots that pulse one after another while something loads. */
 @Composable
 fun LoadingDots(color: Color, modifier: Modifier = Modifier) {
-    val moving = motionAllowed()
-    val phase = if (moving) {
+    val phase = if (motionAllowed()) {
         val transition = rememberInfiniteTransition(label = "dots")
         transition.animateFloat(
             initialValue = 0f,
-            targetValue = 3f,
-            animationSpec = infiniteRepeatable(tween(900)),
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
             label = "dot",
-        ).value
+        )
     } else {
-        -1f
+        null
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(3) { i ->
-            val lit = phase < 0f || phase.toInt() == i
             Box(
                 Modifier
                     .size(10.dp)
                     .graphicsLayer {
-                        val s = if (lit && phase >= 0f) 1.3f else 1f
-                        scaleX = s
-                        scaleY = s
-                        alpha = if (lit) 1f else 0.35f
+                        if (phase != null) {
+                            val pulse = Motion.dotPulse(phase.value, i)
+                            scaleX = 0.9f + 0.25f * pulse
+                            scaleY = scaleX
+                            translationY = -2.dp.toPx() * pulse
+                            alpha = 0.35f + 0.65f * pulse
+                        }
                     }
                     .clip(CircleShape)
                     .background(color),

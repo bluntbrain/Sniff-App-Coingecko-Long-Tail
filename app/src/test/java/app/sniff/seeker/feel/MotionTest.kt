@@ -25,6 +25,15 @@ class MotionTest {
     }
 
     @Test
+    fun `loading dots peak in order and repeat without a jump`() {
+        for (i in 0..2) {
+            assertEquals(1f, Motion.dotPulse(i / 3f, i), 0.0001f)
+            assertEquals(0f, Motion.dotPulse(i / 3f + 0.5f, i), 0.0001f)
+            assertEquals(Motion.dotPulse(0f, i), Motion.dotPulse(1f, i), 0.0001f)
+        }
+    }
+
+    @Test
     fun `motion stays short and subtle`() {
         assertTrue(Motion.SHAKE_MS <= 500)
         assertTrue(Motion.WASH_MS <= 800)
