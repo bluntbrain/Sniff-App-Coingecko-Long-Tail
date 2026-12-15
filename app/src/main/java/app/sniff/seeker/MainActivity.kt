@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.sniff.seeker.check.ReferenceFiles
 import app.sniff.seeker.feel.HapticEvent
@@ -112,8 +114,23 @@ class MainActivity : ComponentActivity() {
 
                         showWallet -> {
                             BackHandler { showWallet = false }
+                            val scanner = walletViewModel.scanner
+                            val scan by scanner.state.collectAsStateWithLifecycle()
+                            val owner = wallet.address
+                            DisposableEffect(owner) {
+                                onDispose { scanner.clear() }
+                            }
+                            LifecycleStartEffect(owner) {
+                                if (owner != null) scanner.start(owner)
+                                onStopOrDispose { scanner.pause() }
+                            }
                             ConnectScreen(
                                 state = wallet,
+                                scan = scan.takeIf { it.owner == owner },
+                                onRefresh = { if (owner != null) scanner.start(owner, refresh = true) },
+                                onPrioritize = scanner::prioritize,
+                                onOpenAttribution = ::openCoinGecko,
+                                onOpenLink = ::openTokenPage,
                                 onConnect = {
                                     walletAsk = "connect"
                                     walletViewModel.connect(this)

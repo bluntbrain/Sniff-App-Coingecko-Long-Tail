@@ -41,7 +41,7 @@ import app.sniff.seeker.wallet.WalletMessages
 import app.sniff.seeker.wallet.WalletProblem
 import app.sniff.seeker.wallet.WalletProblemKind
 import app.sniff.seeker.wallet.WalletUiState
-import com.funkatronics.encoders.Base58
+import app.sniff.seeker.wallet.WalletScan
 
 @Composable
 fun ConnectScreen(
@@ -53,6 +53,11 @@ fun ConnectScreen(
     onDismissProblem: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    scan: WalletScan? = null,
+    onRefresh: () -> Unit = {},
+    onPrioritize: (String) -> Unit = {},
+    onOpenAttribution: () -> Unit = {},
+    onOpenLink: (String) -> Unit = {},
 ) {
     val colors = Biscuit.colors
     // If we already know there is no wallet app, say so before the user taps Connect.
@@ -63,6 +68,38 @@ fun ConnectScreen(
     LaunchedEffect(state.busy, problem) {
         // A retry can interrupt the celebration and then return the old signature on cancellation.
         if (state.isBusy || problem != null) seenSignature = state.signature
+    }
+
+    if (state.address != null) {
+        WalletScreen(
+            wallet = state,
+            scan = scan ?: WalletScan(),
+            onBack = onBack ?: {},
+            onSignIn = onSignIn,
+            onDisconnect = onDisconnect,
+            onRefresh = onRefresh,
+            onPrioritize = onPrioritize,
+            onOpenAttribution = onOpenAttribution,
+            onOpenLink = onOpenLink,
+            modifier = modifier,
+            mascot = {
+                MascotLoop(
+                    state = MascotAssets.forWallet(
+                        busy = state.isBusy,
+                        hasProblem = problem != null,
+                        connected = true,
+                        justSigned = state.signedIn && state.signature != null && state.signature !== seenSignature,
+                    ),
+                    fallback = puppyFor(state, problem),
+                    height = 118.dp,
+                    onFinished = { seenSignature = state.signature },
+                )
+            },
+            problem = {
+                if (problem != null) ProblemCard(problem, onFindWallet, onDismissProblem, dismissable = true)
+            },
+        )
+        return
     }
 
     Box(
@@ -89,14 +126,8 @@ fun ConnectScreen(
             }
 
             MascotLoop(
-                state = MascotAssets.forWallet(
-                    busy = state.isBusy,
-                    hasProblem = problem != null,
-                    connected = state.isConnected,
-                    justSigned = state.signedIn && state.signature != null && state.signature !== seenSignature,
-                ),
+                state = MascotAssets.forWallet(state.isBusy, problem != null, connected = false),
                 fallback = puppyFor(state, problem),
-                onFinished = { seenSignature = state.signature },
             )
 
             Headline(state)
@@ -110,11 +141,7 @@ fun ConnectScreen(
                 )
             }
 
-            if (state.address == null) {
-                DisconnectedCard(state, onConnect)
-            } else {
-                ConnectedCard(state, state.address, onSignIn, onDisconnect)
-            }
+            DisconnectedCard(state, onConnect)
 
             Text(
                 text = "Sniff never asks for your secret phrase.",
@@ -140,12 +167,7 @@ private fun Headline(state: WalletUiState) {
     val (title, body) = when {
         state.busy == WalletBusy.RESTORING -> "Sniffing around…" to "Checking if your wallet is still connected."
         state.busy == WalletBusy.CONNECTING -> "Opening your wallet…" to "Say yes in your wallet to connect."
-        state.busy == WalletBusy.SIGNING -> "Waiting for your wallet…" to "Check the message, then approve it in your wallet."
-        state.busy == WalletBusy.DISCONNECTING -> "Disconnecting…" to "One moment."
-        state.signedIn && state.problem != null -> "Still signed in" to "Your previous sign-in is still active."
-        state.signedIn -> "You're signed in" to "Your wallet signed the message. Sniff knows it's really you."
-        state.isConnected -> "Wallet connected" to "One more step: sign a short message to prove the wallet is yours."
-        else -> "Connect your wallet" to "It's optional. You can check tokens without it. Sniff only sees your public address."
+        else -> "Connect your wallet" to "Get one verdict for each token you hold."
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -204,7 +226,7 @@ private fun DisconnectedCard(state: WalletUiState, onConnect: () -> Unit) {
     val colors = Biscuit.colors
     StickerCard {
         Text(
-            "Your wallet app will open and ask if Sniff can connect. Connecting is free and moves no funds.",
+            "Sniff reads your public Solana balances and checks each token with CoinGecko. No signature or transaction needed.",
             style = MaterialTheme.typography.bodyMedium,
             color = colors.muted,
         )
@@ -218,51 +240,6 @@ private fun DisconnectedCard(state: WalletUiState, onConnect: () -> Unit) {
             onClick = onConnect,
             enabled = !state.isBusy,
         )
-    }
-}
-
-@Composable
-private fun ConnectedCard(
-    state: WalletUiState,
-    address: String,
-    onSignIn: () -> Unit,
-    onDisconnect: () -> Unit,
-) {
-    val colors = Biscuit.colors
-    StickerCard {
-        Chip(
-            text = if (state.signedIn) "Signed in" else "Connected",
-            fill = colors.safeSoft,
-            textColor = colors.safeText,
-        )
-        Spacer(Modifier.height(12.dp))
-        Text("Your wallet", style = MaterialTheme.typography.bodySmall, color = colors.muted)
-        Text(
-            text = WalletMessages.shortAddress(address),
-            style = MaterialTheme.typography.headlineSmall,
-            color = colors.text,
-        )
-        state.signature?.let { signature ->
-            Spacer(Modifier.height(12.dp))
-            Text("Signature", style = MaterialTheme.typography.bodySmall, color = colors.muted)
-            Text(
-                text = WalletMessages.shortAddress(Base58.encodeToString(signature), edge = 8),
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.text,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        BiscuitButton(
-            text = when {
-                state.busy == WalletBusy.SIGNING -> "Waiting for your wallet…"
-                state.signedIn -> "Sign again"
-                else -> "Sign in with wallet"
-            },
-            onClick = onSignIn,
-            enabled = !state.isBusy,
-        )
-        Spacer(Modifier.height(12.dp))
-        BiscuitButton("Disconnect", onClick = onDisconnect, enabled = !state.isBusy, primary = false)
     }
 }
 

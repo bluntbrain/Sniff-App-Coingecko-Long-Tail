@@ -109,6 +109,7 @@ fun ResultScreen(
     fromPost: Boolean = false,
     /** Opens a web page. The app only ever passes CoinGecko's own pages. */
     onOpenLink: (String) -> Unit = {},
+    backLabel: String = "Check another token",
 ) {
     val colors = Biscuit.colors
     val look = lookFor(report, colors)
@@ -243,7 +244,7 @@ fun ResultScreen(
                 textAlign = TextAlign.Center,
             )
 
-            BiscuitButton("Check another token", onClick = onBack)
+            BiscuitButton(backLabel, onClick = onBack)
             Attribution(onOpenAttribution)
             Spacer(Modifier.height(8.dp))
         }

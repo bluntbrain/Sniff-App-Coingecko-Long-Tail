@@ -83,6 +83,8 @@ Fixed rules in [`VerdictRules.kt`](app/src/main/java/app/sniff/seeker/check/Verd
 - The Android project started from Solana Mobile's [kotlin-compose-minimal](https://templates.solanamobile.com/templates/mobile/kotlin-compose-minimal) template.
 - Wallet connect uses Solana Mobile's `seeker-connect` library (Mobile Wallet Adapter underneath): connect a wallet, sign a short sign-in message, disconnect. The code is in [`wallet/`](app/src/main/java/app/sniff/seeker/wallet).
 - The app identifies itself to wallets as "Sniff" at `https://sniff.bluntbrain.com`, on Solana mainnet-beta.
+- **Wallet scan in the source build (1.2.0).** Connect to see native SOL and positive token balances from both Solana token programs. Sniff checks each mint using the same rules as a pasted address. Tap a verdict count to filter, a queued row to check it next, or a finished row to see its report. Signing is optional.
+- The wallet screen sends the public address to Solana RPC. Only token mints go to the CoinGecko proxy for the scan. The list is held in memory. The proxy has a request budget, so large wallets take several minutes. Keep the wallet screen open to let the queue finish.
 - It is sign-only. Sniff never builds, requests or sends a transaction and never touches funds. Checking tokens works without a wallet.
 - It is built for the Seeker: share a post to Sniff from any app, scan a QR code, haptics on every result.
 - What has been checked: connect and sign in passed on an Android emulator with Solana Mobile's mock wallet ([`e2e-emulator.yml`](.github/workflows/e2e-emulator.yml)). It has not been run on a real Seeker or with a real wallet app.

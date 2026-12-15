@@ -7,6 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import app.sniff.seeker.wallet.SniffIdentity
 import app.sniff.seeker.wallet.WalletController
+import app.sniff.seeker.wallet.WalletScanner
 import app.sniff.seeker.wallet.WalletUiState
 import com.solanamobile.seekerconnect.SeekerConnect
 import com.solanamobile.seekerconnect.android.MwaSeekerLink
@@ -27,6 +28,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val uiState: StateFlow<WalletUiState> = controller.state
+    val scanner = WalletScanner.live(viewModelScope)
 
     init {
         viewModelScope.launch { controller.start() }

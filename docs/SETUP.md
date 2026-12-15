@@ -81,6 +81,9 @@ The wallet screen opens from the button at the top right of the home screen. It 
 
 - **Identity.** Wallets see the app as "Sniff", `https://sniff.bluntbrain.com`, icon `images/app-icon.png`. It is set in `app/src/main/java/app/sniff/seeker/wallet/SniffIdentity.kt`.
 - **Connect.** Opens the wallet with Mobile Wallet Adapter (through Seeker Connect) and shows the short address.
+- **Wallet scan.** Opening the connected screen reads native SOL with `getBalance` and token accounts with `getTokenAccountsByOwner` for both the original Token Program and Token-2022. It sums positive balances by mint and shows SOL separately. Zero-decimal tokens may include collectibles. Staked positions and compressed assets are outside these queries.
+- **Data flow.** Only Solana RPC receives the wallet address. The existing token checker requests market data by mint. Reports stay in memory while this screen is open. Back from a report preserves the list. Leaving the wallet clears the scan. Refresh reads current balances and runs a new scan.
+- **Limits.** The public mainnet RPC is for testing. Use a dedicated RPC service at production scale and keep any credentials off the device. The proxy allows 30 requests per minute per IP. Scans run one token at a time and pause between batches. Failed requests and unknown tokens have separate states. A missing program response shows a warning even if the other program returns no holdings.
 - **Sign in.** Asks the wallet to sign a short text message with a random nonce and the time. It holds no secrets and moves no funds. The signature is only shown on screen for now. Nothing checks it on a server yet.
 - **Relaunch.** The wallet's auth token is saved in app-private storage, so the connection comes back when the app reopens.
 - **Disconnect.** Clears the saved token.
@@ -88,9 +91,10 @@ The wallet screen opens from the button at the top right of the home screen. It 
 
 The wallet chain is Solana mainnet (mainnet-beta, `solana:mainnet`). The app uses the wallet only to connect and to sign a text message. It never builds, requests or sends a transaction, and never moves funds. A unit test fails if a transaction call is added.
 
+The [Android association file](https://sniff.bluntbrain.com/.well-known/assetlinks.json) is hosted on the identity site separately from the API. Preserve both the production package and the separately signed QA package (`app.sniff.seeker.preview`) when deploying the site. The debug certificate is outside that association. To check a build, compare the package from `aapt2 dump badging` and the SHA-256 fingerprint from `apksigner verify --print-certs` to the same statement on the live site.
+
 ## Things still to do
 
-- There is no Digital Asset Links file on sniff.bluntbrain.com, so wallets show the identity as unverified.
 - The launcher icon has no monochrome (themed) layer yet.
 
 ## How to record the demo video
